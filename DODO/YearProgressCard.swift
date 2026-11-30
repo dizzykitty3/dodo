@@ -24,7 +24,7 @@ struct YearProgressCard: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemGroupedBackground),
+            .background(Color(uiColor: .secondarySystemBackground),
                         in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Year Progress")
