@@ -176,7 +176,7 @@ struct SettingsView: View {
                             if dateBadge.isVisible { TaskDateBadge(day: "\(year)-11-04") }
                         }
                     }
-                    if let title = listBadge.title(list: "Work", tag: "Planning") {
+                    if let title = listBadge.title(list: "List", tag: "Tag") {
                         ListBadge(title: title)
                     }
                 }
