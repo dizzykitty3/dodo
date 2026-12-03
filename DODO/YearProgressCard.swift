@@ -6,17 +6,20 @@ struct YearProgressCard: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             let progress = yearProgress(at: timeline.date)
-            let percentage = progress.formatted(.percent.precision(.fractionLength(1)))
+            let components = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: timeline.date)
+            let progressText = components.month == 1 && components.day == 1
+                ? "Happy New Year"
+                : progress.formatted(.percent.precision(.fractionLength(1)))
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Year Progress").font(.headline)
                     Spacer(minLength: 8)
-                    Text(percentage)
+                    Text(progressText)
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .contentTransition(.opacity)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: percentage)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: progressText)
                 }
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
@@ -28,7 +31,7 @@ struct YearProgressCard: View {
                         in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Year Progress")
-            .accessibilityValue(percentage)
+            .accessibilityValue(progressText)
         }
     }
 
