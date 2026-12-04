@@ -135,7 +135,12 @@ enum CompletedTaskCleanup {
         next.dueDay = date.formatted(TaskRecord.dayFormat)
         next.repeatRule = record.repeatRule
         next.repeatWeekdays = record.repeatWeekdays
-        next.repeatDay = (rule == .monthly || rule == .yearly) ? recurrenceDay(for: record, scheduled: scheduled ?? completion) : nil
+        next.repeatIntervalUnit = record.repeatIntervalUnit
+        next.repeatInterval = record.repeatInterval
+        let intervalUnit = record.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:))
+        if rule == .monthly || rule == .yearly || intervalUnit == .months || intervalUnit == .years {
+            next.repeatDay = recurrenceDay(for: record, scheduled: scheduled ?? completion)
+        }
         next.link = record.link
         next.list = record.list
         next.tagID = record.tagID
@@ -158,6 +163,12 @@ enum CompletedTaskCleanup {
     private static func nextScheduledDate(after anchor: Date, scheduled: Date, record: TaskRecord) -> Date? {
         guard let rule = RepeatRule(rawValue: record.repeatRule), rule != .never else { return nil }
         let calendar = Calendar(identifier: .gregorian)
+        if rule == .custom, let rawUnit = record.repeatIntervalUnit {
+            guard let unit = RepeatIntervalUnit(rawValue: rawUnit),
+                  let interval = record.repeatInterval, interval > 0 else { return nil }
+            return nextIntervalDate(after: anchor, scheduled: scheduled, unit: unit, interval: interval,
+                                    monthDay: recurrenceDay(for: record, scheduled: scheduled), calendar: calendar)
+        }
         let weekday = calendar.component(.weekday, from: scheduled)
         let monthDay = recurrenceDay(for: record, scheduled: scheduled)
         let selectedDays = Set(record.repeatWeekdays.filter { (1...7).contains($0) })
@@ -193,12 +204,50 @@ enum CompletedTaskCleanup {
         return date
     }
 
+    private static func nextIntervalDate(after anchor: Date, scheduled: Date, unit: RepeatIntervalUnit,
+                                         interval: Int, monthDay: Int, calendar: Calendar) -> Date? {
+        let start = calendar.startOfDay(for: scheduled)
+        let component: Calendar.Component = unit == .weeks ? .day : .month
+        let multiplier = unit == .weeks ? 7 : unit == .years ? 12 : 1
+        let (stride, overflow) = interval.multipliedReportingOverflow(by: multiplier)
+        // Stored due dates use four-digit Gregorian years.
+        let limit = unit == .weeks ? 3_660_000 : 120_000
+        guard !overflow, stride <= limit else { return nil }
+
+        let origin: Date
+        let target: Date
+        if unit == .weeks {
+            origin = start
+            target = calendar.startOfDay(for: anchor)
+        } else {
+            guard let startMonth = calendar.dateInterval(of: .month, for: start)?.start,
+                  let anchorMonth = calendar.dateInterval(of: .month, for: anchor)?.start else { return nil }
+            origin = startMonth
+            target = anchorMonth
+        }
+
+        let distance = calendar.dateComponents([component], from: origin, to: target).value(for: component) ?? 0
+        var offset = max(1, distance / stride) * stride
+        while offset <= limit {
+            guard let period = calendar.date(byAdding: component, value: offset, to: origin),
+                  calendar.component(.year, from: period) <= 9999 else { return nil }
+            if unit == .weeks {
+                if period > anchor { return period }
+            } else if let days = calendar.range(of: .day, in: .month, for: period),
+                      let date = calendar.date(byAdding: .day, value: min(monthDay, days.count) - 1, to: period),
+                      date > anchor {
+                return date
+            }
+            offset += stride
+        }
+        return nil
+    }
+
     static func rolloverDeadline(for record: TaskRecord) -> Date? {
         // Explicitly restored occurrences stay available for the user to finish again.
         guard record.deletedAt == nil, record.completedAt == nil, !record.countedCompletion,
               record.successorKey == nil,
               let rule = RepeatRule(rawValue: record.repeatRule), rule != .never,
-              rule != .custom || record.repeatWeekdays.contains(where: { (1...7).contains($0) }),
               let day = record.dueDay,
               let date = try? TaskRecord.dayFormat.parseStrategy.parse(day) else { return nil }
         return nextScheduledDate(after: date, scheduled: date, record: record)

@@ -25,6 +25,8 @@ struct TaskEditor: View {
     @State private var hasDate: Bool
     @State private var date: Date
     @State private var rule: RepeatRule
+    @State private var intervalUnit: RepeatIntervalUnit?
+    @State private var intervalText: String
     @State private var selectedWeekdays: Set<Int>
     @State private var urgent: Bool
     @State private var subtasks: [Subtask]
@@ -56,6 +58,8 @@ struct TaskEditor: View {
         _hasDate = State(initialValue: startsWithDate)
         _initialHasDate = State(initialValue: startsWithDate)
         _rule = State(initialValue: rule)
+        _intervalUnit = State(initialValue: task?.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:)))
+        _intervalText = State(initialValue: String(task?.repeatInterval ?? 1))
         _selectedWeekdays = State(initialValue: Set(task?.repeatWeekdays ?? []))
         _urgent = State(initialValue: task?.isUrgent ?? presetUrgent)
         _subtasks = State(initialValue: task?.displayedSubtasks ?? [])
@@ -110,7 +114,22 @@ struct TaskEditor: View {
                         ForEach(RepeatRule.allCases, id: \.self) { Text($0.rawValue) }
                     }
                     if rule == .custom {
-                        CustomRepeatPicker(selection: $selectedWeekdays)
+                        Picker("Repeat By", selection: $intervalUnit) {
+                            Text("Days of the Week").tag(nil as RepeatIntervalUnit?)
+                            ForEach(RepeatIntervalUnit.allCases, id: \.self) { unit in
+                                Text(unit.rawValue).tag(Optional(unit))
+                            }
+                        }
+                        if let intervalUnit {
+                            TextField("Interval", text: $intervalText, prompt: Text("1"))
+                                .keyboardType(.numberPad)
+                                .accessibilityLabel(Text("Interval in \(intervalUnit.rawValue.lowercased())"))
+                            if interval == nil {
+                                Text("Enter a positive whole number.").foregroundStyle(.secondary)
+                            }
+                        } else {
+                            CustomRepeatPicker(selection: $selectedWeekdays)
+                        }
                     }
                 }
                 Section {
@@ -165,6 +184,7 @@ struct TaskEditor: View {
         }
         .onChange(of: date) { titleBlurRequest += 1 }
         .onChange(of: rule) { titleBlurRequest += 1 }
+        .onChange(of: intervalUnit) { titleBlurRequest += 1 }
         .onChange(of: selectedWeekdays) { titleBlurRequest += 1 }
         .navigationTitle(task == nil ? "New Task" : "Edit Task")
         .confirmUnsavedChanges(hasChanges, closeTitle: "Close")
@@ -193,8 +213,19 @@ struct TaskEditor: View {
             || urgent != (task?.isUrgent ?? presetUrgent) || rule != originalRule
             || hasDate != initialHasDate
             || (hasDate && !Calendar.current.isDate(date, inSameDayAs: initialDate))
-            || (rule == .custom && selectedWeekdays != Set(task?.repeatWeekdays ?? []))
+            || (rule == .custom && customRepeatChanged)
             || subtasks != (task?.displayedSubtasks ?? [])
+    }
+
+    private var interval: Int? {
+        guard let value = Int(intervalText.trimmingCharacters(in: .whitespacesAndNewlines)), value > 0 else { return nil }
+        return value
+    }
+
+    private var customRepeatChanged: Bool {
+        if intervalUnit?.rawValue != task?.repeatIntervalUnit { return true }
+        if intervalUnit != nil { return interval != task?.repeatInterval }
+        return selectedWeekdays != Set(task?.repeatWeekdays ?? [])
     }
 
     private func insertSubtask(at index: Int) {
@@ -223,7 +254,7 @@ struct TaskEditor: View {
     private var invalidLink: Bool { !trimmedLink.isEmpty && webURL == nil }
 
     private var canSave: Bool {
-        !cleanTitle.isEmpty && !invalidLink && (rule != .custom || !selectedWeekdays.isEmpty)
+        !cleanTitle.isEmpty && !invalidLink && (rule != .custom || (intervalUnit == nil ? !selectedWeekdays.isEmpty : interval != nil))
     }
 
     private func save() {
@@ -236,8 +267,10 @@ struct TaskEditor: View {
         record.title = cleanTitle
         record.dueDay = hasDate ? date.formatted(TaskRecord.dayFormat) : nil
         record.repeatRule = rule.rawValue
-        record.repeatWeekdays = rule == .custom ? selectedWeekdays.sorted() : []
-        if rule == .monthly || rule == .yearly {
+        record.repeatIntervalUnit = rule == .custom ? intervalUnit?.rawValue : nil
+        record.repeatInterval = record.repeatIntervalUnit == nil ? nil : interval
+        record.repeatWeekdays = rule == .custom && intervalUnit == nil ? selectedWeekdays.sorted() : []
+        if rule == .monthly || rule == .yearly || (rule == .custom && (intervalUnit == .months || intervalUnit == .years)) {
             // Preserve a month-end anchor on title-only edits, but changing the date resets it.
             record.repeatDay = preserveAnchor
                 ? CompletedTaskCleanup.recurrenceDay(for: record, scheduled: date)

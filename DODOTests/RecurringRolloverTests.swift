@@ -178,3 +178,37 @@ import Testing
     #expect(decoded.tasks.contains { $0.repeatRule == RepeatRule.biweekly.rawValue })
     #expect(decoded.tasks.contains { $0.repeatRule == RepeatRule.yearly.rawValue })
 }
+
+@MainActor
+@Test(arguments: [
+    ("Weeks", 3, "2026-01-31", "2026-02-21", "2026-03-15", "2026-04-04"),
+    ("Months", 3, "2026-01-31", "2026-04-30", "2026-04-30", "2026-04-30"),
+    ("Years", 2, "2024-02-29", "2026-02-28", "2027-03-01", "2028-02-29")
+])
+func customIntervalsKeepTheirOriginalCadence(unit: String, interval: Int, start: String,
+                                             first: String, rollover: String, expected: String) throws {
+    let container = try ModelContainer(for: TaskRecord.self, CompletionArchive.self,
+                                      configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let context = container.mainContext
+    let task = TaskRecord(title: "Custom repeat")
+    task.repeatRule = RepeatRule.custom.rawValue
+    task.repeatIntervalUnit = unit
+    task.repeatInterval = interval
+    task.dueDay = start
+    context.insert(task)
+    try context.save()
+
+    #expect(CompletedTaskCleanup.rolloverDeadline(for: task)?.formatted(TaskRecord.dayFormat) == first)
+    let now = try TaskRecord.dayFormat.parseStrategy.parse(rollover).addingTimeInterval(3600)
+    try CompletedTaskCleanup.rollOver([task], now: now, context: context)
+    let records = try context.fetch(FetchDescriptor<TaskRecord>())
+    let next = try #require(records.first { $0.completedAt == nil })
+    #expect(next.dueDay == expected)
+    #expect(next.repeatIntervalUnit == unit && next.repeatInterval == interval)
+
+    let backup = try DODOBackup.decode(BackupStore.snapshot(context: context).encoded())
+    #expect(backup.schemaVersion == "v3")
+    try BackupStore.apply(backup, mode: .replace, context: context, defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
+    let imported = try context.fetch(FetchDescriptor<TaskRecord>())
+    #expect(imported.contains { $0.dueDay == expected && $0.repeatIntervalUnit == unit && $0.repeatInterval == interval })
+}

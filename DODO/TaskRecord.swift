@@ -6,6 +6,10 @@ enum RepeatRule: String, CaseIterable {
     case weekly = "Weekly", biweekly = "Every Two Weeks", monthly = "Monthly", yearly = "Yearly", custom = "Custom"
 }
 
+enum RepeatIntervalUnit: String, CaseIterable {
+    case weeks = "Weeks", months = "Months", years = "Years"
+}
+
 struct Subtask: Codable, Identifiable, Equatable {
     var id = UUID()
     var title = ""
@@ -24,6 +28,8 @@ final class TaskRecord {
     var dueDay: String?
     var repeatRule = RepeatRule.never.rawValue
     var repeatDay: Int?
+    var repeatIntervalUnit: String?
+    var repeatInterval: Int?
     var repeatWeekdays: [Int] = []
     var isUrgent = false
     var isPersonal = false

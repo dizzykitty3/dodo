@@ -124,6 +124,8 @@ struct BackupTask: Codable {
     var dueDay: String?
     var repeatRule: String
     var repeatDay: Int?
+    var repeatIntervalUnit: String?
+    var repeatInterval: Int?
     var repeatWeekdays: [Int]
     var isUrgent: Bool
     var isPersonal: Bool
@@ -139,6 +141,7 @@ struct BackupTask: Codable {
 
     init(_ task: TaskRecord, listID: UUID?) {
         title = task.title; link = task.link; createdAt = task.createdAt; dueDay = task.dueDay
+        repeatIntervalUnit = task.repeatIntervalUnit; repeatInterval = task.repeatInterval
         repeatRule = task.repeatRule; repeatDay = task.repeatDay; repeatWeekdays = task.repeatWeekdays
         isUrgent = task.isUrgent; isPersonal = task.isPersonal; completedAt = task.completedAt
         occurrenceKey = task.occurrenceKey; successorKey = task.successorKey; deletedAt = task.deletedAt
@@ -164,7 +167,7 @@ struct DODOBackup: Codable {
         do { header = try decoder.decode(Header.self, from: data) }
         catch { throw BackupError.invalid("Choose a DODO JSON data file.") }
         guard header.format == "dodo" else { throw BackupError.invalid("This is not a DODO data file.") }
-        guard ["v1", "v2"].contains(header.schemaVersion) else {
+        guard ["v1", "v2", "v3"].contains(header.schemaVersion) else {
             throw BackupError.invalid("This data version is not supported. Update DODO before importing it.")
         }
         let backup: Self
@@ -208,7 +211,7 @@ struct DODOBackup: Codable {
     }
 
     func validate() throws {
-        guard format == "dodo", schemaVersion == "v2" else { throw BackupError.invalid("Unsupported DODO data file.") }
+        guard format == "dodo", ["v2", "v3"].contains(schemaVersion) else { throw BackupError.invalid("Unsupported DODO data file.") }
         try preferences.validate()
         func invalid() -> BackupError { .invalid("The file contains invalid tasks, lists, or tags.") }
         guard archivedCompletedCount >= 0,
@@ -227,7 +230,11 @@ struct DODOBackup: Codable {
             guard !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   let rule = RepeatRule(rawValue: task.repeatRule),
                   task.repeatWeekdays.allSatisfy({ (1...7).contains($0) }),
-                  rule != .custom || !task.repeatWeekdays.isEmpty,
+                  rule != .custom || task.repeatIntervalUnit != nil || !task.repeatWeekdays.isEmpty,
+                  (task.repeatIntervalUnit == nil && task.repeatInterval == nil) ||
+                    (schemaVersion == "v3" && rule == .custom && task.repeatWeekdays.isEmpty &&
+                     task.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:)) != nil &&
+                     (task.repeatInterval ?? 0) > 0),
                   task.repeatDay.map({ (1...31).contains($0) }) ?? true,
                   Set(task.subtasks.map(\.id)).count == task.subtasks.count else { throw invalid() }
             if let url = task.link {
@@ -277,7 +284,8 @@ enum BackupStore {
         }
         let tasks = try context.fetch(FetchDescriptor<TaskRecord>(sortBy: [SortDescriptor(\.createdAt)]))
         let archives = try context.fetch(FetchDescriptor<CompletionArchive>())
-        return DODOBackup(preferences: BackupPreferences(defaults: defaults),
+        return DODOBackup(schemaVersion: tasks.contains { $0.repeatIntervalUnit != nil } ? "v3" : "v2",
+                          preferences: BackupPreferences(defaults: defaults),
                           archivedCompletedCount: try sum(archives.map(\.count)),
                           lists: exportedLists, tasks: tasks.map { BackupTask($0, listID: $0.list.flatMap { ids[$0.persistentModelID] }) })
     }
@@ -339,6 +347,7 @@ enum BackupStore {
                 let task = TaskRecord(title: incoming.title)
                 task.link = incoming.link; task.createdAt = incoming.createdAt; task.dueDay = incoming.dueDay
                 task.repeatRule = incoming.repeatRule; task.repeatDay = incoming.repeatDay
+                task.repeatIntervalUnit = incoming.repeatIntervalUnit; task.repeatInterval = incoming.repeatInterval
                 task.repeatWeekdays = incoming.repeatWeekdays; task.isUrgent = incoming.isUrgent
                 task.isPersonal = incoming.isPersonal; task.completedAt = incoming.completedAt
                 task.deletedAt = incoming.deletedAt; task.restoredCompletion = incoming.restoredCompletion
