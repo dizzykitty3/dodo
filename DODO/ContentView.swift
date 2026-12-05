@@ -140,19 +140,22 @@ struct ContentView: View {
                                             NewTaskTagButton(list: customList)
                                         }
                                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                                    }
-                                    ToolbarItemGroup(placement: .topBarTrailing) {
-                                        if list == .completed || list == .deleted {
-                                            BulkTaskActions(permanently: list == .deleted) { message in
-                                                pendingRemoval = [:]
-                                                showToast(message)
-                                            }
-                                        }
-                                        if let customList = list.list {
+                                        ToolbarItem(placement: .topBarTrailing) {
                                             Button("Edit List", systemImage: "pencil") { present(.editList(customList)) }
                                                 .labelStyle(.iconOnly)
                                         }
-                                        searchButton(from: list)
+                                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                                        ToolbarItem(placement: .topBarTrailing) { searchButton(from: list) }
+                                    } else {
+                                        ToolbarItemGroup(placement: .topBarTrailing) {
+                                            if list == .completed || list == .deleted {
+                                                BulkTaskActions(permanently: list == .deleted) { message in
+                                                    pendingRemoval = [:]
+                                                    showToast(message)
+                                                }
+                                            }
+                                            searchButton(from: list)
+                                        }
                                     }
                                 }
                         }
