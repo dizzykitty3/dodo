@@ -153,18 +153,16 @@ struct ContentView: View {
                                                 .labelStyle(.iconOnly)
                                         }
                                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                                        ToolbarItem(placement: .topBarTrailing) { searchButton(from: list) }
-                                    } else {
-                                        ToolbarItemGroup(placement: .topBarTrailing) {
-                                            if list == .completed || list == .deleted {
-                                                BulkTaskActions(permanently: list == .deleted) { message in
-                                                    pendingRemoval = [:]
-                                                    showToast(message)
-                                                }
+                                    } else if list == .completed || list == .deleted {
+                                        ToolbarItem(placement: .topBarTrailing) {
+                                            BulkTaskActions(permanently: list == .deleted) { message in
+                                                pendingRemoval = [:]
+                                                showToast(message)
                                             }
-                                            searchButton(from: list)
                                         }
+                                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
                                     }
+                                    ToolbarItem(placement: .topBarTrailing) { searchButton(from: list) }
                                 }
                         }
                 }
