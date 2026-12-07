@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
 
 enum TaskList: Hashable, Identifiable {
     case today, urgent, completed, scheduled, all, inProgress, deleted, custom(TaskListRecord)
@@ -119,6 +120,13 @@ struct ContentView: View {
     @State private var searchEditingTask: TaskRecord?
     @State private var editSessionID = UUID()
 
+    private var todayWidgetData: TodayWidgetData {
+        TodayWidgetData(tasks: tasks.compactMap { task in
+            guard task.completedAt == nil, task.deletedAt == nil else { return nil }
+            return TodayWidgetData.Task(title: task.title, dueDay: task.dueDay)
+        }, hideUndated: hideUndatedFromTodayPreview)
+    }
+
     var body: some View {
         TabView(selection: tabSelection) {
             Tab("Tasks", systemImage: "checklist", value: MainPage.tasks) {
@@ -177,6 +185,18 @@ struct ContentView: View {
             }
         }
         .environment(\.horizontalSizeClass, .compact)
+        .onChange(of: todayWidgetData, initial: true) { _, snapshot in
+            guard let defaults = UserDefaults(suiteName: TodayWidgetData.group),
+                  let data = try? JSONEncoder().encode(snapshot),
+                  data != defaults.data(forKey: TodayWidgetData.storageKey) else { return }
+            defaults.set(data, forKey: TodayWidgetData.storageKey)
+            WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetData.kind)
+        }
+        .onOpenURL { url in
+            guard url == TodayWidgetData.url else { return }
+            mainPage = .tasks
+            path = [.today]
+        }
         .alert("Couldn’t save changes", isPresented: Binding(get: { storageError != nil }, set: { if !$0 { storageError = nil } })) {
             Button("OK") { storageError = nil }
         } message: { Text(storageError ?? "") }

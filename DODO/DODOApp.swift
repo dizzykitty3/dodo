@@ -10,18 +10,27 @@ struct DODOApp: App {
         DateBadgePreferences.initializeFromSystem()
     }
 
-    private var isolatedStore: Bool {
+    private let container: ModelContainer = {
+        let schema = Schema([TaskRecord.self, CompletionArchive.self])
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-ui-test-in-memory")
+        let inMemory = ProcessInfo.processInfo.arguments.contains("-ui-test-in-memory")
         #else
-        false
+        let inMemory = false
         #endif
-    }
+        // The App Group shares a widget snapshot. Keep the database at its original location.
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory,
+                                               groupContainer: .none)
+        do {
+            return try ModelContainer(for: schema, configurations: [configuration])
+        } catch {
+            fatalError("Could not open the DODO database: \(error)")
+        }
+    }()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: [TaskRecord.self, CompletionArchive.self], inMemory: isolatedStore)
+        .modelContainer(container)
     }
 }
