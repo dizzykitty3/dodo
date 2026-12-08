@@ -91,7 +91,7 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Today")
-        .description("See your Today task count and up to three tasks.")
+        .description("See your tasks for today at a glance.")
         .supportedFamilies([.systemMedium])
     }
 }
