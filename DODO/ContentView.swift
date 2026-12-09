@@ -183,6 +183,10 @@ struct ContentView: View {
             }
         }
         .environment(\.horizontalSizeClass, .compact)
+        .background {
+            ComposeTabButton(action: openComposer)
+                .accessibilityHidden(true)
+        }
         .onChange(of: todayWidgetData, initial: true) { _, snapshot in
             guard let defaults = UserDefaults(suiteName: TodayWidgetData.group),
                   let data = try? JSONEncoder().encode(snapshot),
@@ -267,12 +271,20 @@ struct ContentView: View {
     private var tabSelection: Binding<MainPage> {
         Binding(get: { mainPage }, set: { page in
             if page == .compose {
-                present(.compose(mainPage == .tasks ? path.last : nil))
+                // Keep the native item usable if the auxiliary slot is unavailable.
+                DispatchQueue.main.async {
+                    openComposer()
+                }
             } else {
                 mainPage = page
                 UISelectionFeedbackGenerator().selectionChanged()
             }
         })
+    }
+
+    private func openComposer() {
+        guard panel == nil else { return }
+        present(.compose(mainPage == .tasks ? path.last : nil))
     }
 
     private var homePage: some View {
