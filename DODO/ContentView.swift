@@ -174,9 +174,6 @@ struct ContentView: View {
                 NavigationStack(path: $settingsPath) {
                     settingsPage
                         .navigationBarTitleDisplayMode(.large)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) { searchButton(from: .all) }
-                        }
                 }
                 .environment(\.horizontalSizeClass, horizontalSizeClass)
             }
