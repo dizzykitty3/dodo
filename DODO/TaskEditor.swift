@@ -16,6 +16,7 @@ struct TaskEditor: View {
     @State private var initialHasDate: Bool
     let onDelete: () -> Void
     let onCreate: () -> Void
+    let onClose: (() -> Void)?
 
     @State private var linkText: String
     @State private var detailsExpanded: Bool
@@ -36,7 +37,7 @@ struct TaskEditor: View {
     @State private var confirmingDelete = false
     @State private var errorMessage: String?
 
-    init(task: TaskRecord? = nil, presetToday: Bool = false, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}) {
+    init(task: TaskRecord? = nil, presetToday: Bool = false, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
         self.presetTagID = presetTagID
         _tagID = State(initialValue: task?.tagID ?? presetTagID)
         self.presetList = presetList
@@ -45,6 +46,7 @@ struct TaskEditor: View {
         self.presetUrgent = presetUrgent
         self.onDelete = onDelete
         self.onCreate = onCreate
+        self.onClose = onClose
         self.task = task
         _detailsExpanded = State(initialValue: task != nil)
         let date = task?.dueDay.flatMap { try? TaskRecord.dayFormat.parseStrategy.parse($0) } ?? .now
@@ -187,7 +189,7 @@ struct TaskEditor: View {
         .onChange(of: intervalUnit) { titleBlurRequest += 1 }
         .onChange(of: selectedWeekdays) { titleBlurRequest += 1 }
         .navigationTitle(task == nil ? "New Task" : "Edit Task")
-        .confirmUnsavedChanges(hasChanges, closeTitle: "Close")
+        .confirmUnsavedChanges(hasChanges, closeTitle: "Close", onClose: onClose)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save() }
@@ -301,7 +303,7 @@ struct TaskEditor: View {
             try context.save()
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             afterSave()
-            dismiss()
+            if let onClose { onClose() } else { dismiss() }
         } catch {
             context.rollback()
             errorMessage = error.localizedDescription

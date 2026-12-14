@@ -56,7 +56,7 @@ enum TaskList: Hashable, Identifiable {
 }
 
 private enum Panel: Identifiable, Hashable {
-    case search(TaskList), compose(TaskList?, tagID: UUID? = nil), newList, editList(TaskListRecord)
+    case search(TaskList), newList, editList(TaskListRecord)
 
     var isSearch: Bool {
         if case .search = self { return true }
@@ -108,13 +108,15 @@ struct ContentView: View {
     @AppStorage("sortScheduledByDate") private var sortScheduled = true
     @AppStorage("sortCompletedByDate") private var sortCompleted = true
     @State private var pendingRemoval: [PersistentIdentifier: Date] = [:]
-    @State private var didCreateTask = false
     @State private var toastMessage = ""
     @State private var toastID: UUID?
     @State private var query = ""
     @State private var path: [TaskList] = []
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var mainPage = MainPage.tasks
+    @State private var composeDraft: ComposeDraft?
+    @State private var composeHasChanges = false
+    @State private var pendingDestination: PageDestination?
     @State private var settingsPath = NavigationPath()
     @State private var editingTask: TaskRecord?
     @State private var searchEditingTask: TaskRecord?
@@ -179,13 +181,27 @@ struct ContentView: View {
                 .environment(\.horizontalSizeClass, horizontalSizeClass)
             }
             Tab("New Task", systemImage: "square.and.pencil", value: MainPage.compose, role: composeTabRole) {
-                Color.clear
+                NavigationStack {
+                    if let draft = composeDraft {
+                        TaskEditor(presetToday: draft.source == .today, presetUrgent: draft.source == .urgent,
+                                   presetList: draft.source?.list, presetTagID: draft.tagID,
+                                   onCreate: { showToast("Task saved") },
+                                   onClose: { selectPage(.tab(draft.returnPage)) })
+                    }
+                }
+                .onPreferenceChange(UnsavedChangesKey.self) { changed in
+                    composeHasChanges = changed
+                }
+                .environment(\.horizontalSizeClass, horizontalSizeClass)
             }
         }
         .environment(\.horizontalSizeClass, .compact)
-        .background {
-            ComposeTabButton(action: openComposer)
-                .accessibilityHidden(true)
+        .alert("Discard unsaved changes?", isPresented: Binding(
+            get: { pendingDestination != nil },
+            set: { if !$0 { pendingDestination = nil } }
+        ), presenting: pendingDestination) { destination in
+            Button("Discard Changes", role: .destructive) { selectPage(destination) }
+            Button("Keep Editing", role: .cancel) {}
         }
         .onChange(of: todayWidgetData, initial: true) { _, snapshot in
             guard let defaults = UserDefaults(suiteName: TodayWidgetData.group),
@@ -196,8 +212,7 @@ struct ContentView: View {
         }
         .onOpenURL { url in
             guard url == TodayWidgetData.url else { return }
-            mainPage = .tasks
-            path = [.today]
+            requestPage(.today)
         }
         .alert("Couldn’t save changes", isPresented: Binding(get: { storageError != nil }, set: { if !$0 { storageError = nil } })) {
             Button("OK") { storageError = nil }
@@ -229,7 +244,7 @@ struct ContentView: View {
         .sheet(item: $editingTask) { record in
             taskEditorSheet(record)
         }
-        .sheet(item: $panel, onDismiss: finishCompose) { selected in
+        .sheet(item: $panel, onDismiss: { searchEditingTask = nil }) { selected in
             NavigationStack {
                 Group {
                     switch selected {
@@ -243,9 +258,6 @@ struct ContentView: View {
                         CustomListEditor()
                     case .editList(let list):
                         CustomListEditor(list: list) { path = [] }
-                    case .compose(let composeSource, let tagID):
-                        TaskEditor(presetToday: composeSource == .today, presetUrgent: composeSource == .urgent,
-                                   presetList: composeSource?.list, presetTagID: tagID, onCreate: { didCreateTask = true })
                     }
                 }
                 .sheet(item: $searchEditingTask) { record in
@@ -268,23 +280,51 @@ struct ContentView: View {
         return .search
     }
 
+    private enum PageDestination {
+        case tab(MainPage), today
+    }
+
+    private struct ComposeDraft {
+        let source: TaskList?
+        let tagID: UUID?
+        let returnPage: MainPage
+    }
+
     private var tabSelection: Binding<MainPage> {
         Binding(get: { mainPage }, set: { page in
+            guard page != mainPage else { return }
             if page == .compose {
-                // Keep the native item usable if the auxiliary slot is unavailable.
-                DispatchQueue.main.async {
-                    openComposer()
-                }
+                openComposer(from: mainPage == .tasks ? path.last : nil)
             } else {
-                mainPage = page
-                UISelectionFeedbackGenerator().selectionChanged()
+                requestPage(.tab(page))
             }
+            UISelectionFeedbackGenerator().selectionChanged()
         })
     }
 
-    private func openComposer() {
-        guard panel == nil else { return }
-        present(.compose(mainPage == .tasks ? path.last : nil))
+    private func openComposer(from source: TaskList?, tagID: UUID? = nil) {
+        composeDraft = ComposeDraft(source: source, tagID: tagID, returnPage: mainPage)
+        mainPage = .compose
+    }
+
+    private func requestPage(_ destination: PageDestination) {
+        if mainPage == .compose && composeHasChanges {
+            pendingDestination = destination
+        } else {
+            selectPage(destination)
+        }
+    }
+
+    private func selectPage(_ destination: PageDestination) {
+        composeDraft = nil
+        composeHasChanges = false
+        switch destination {
+        case .tab(let page):
+            mainPage = page
+        case .today:
+            mainPage = .tasks
+            path = [.today]
+        }
     }
 
     private var homePage: some View {
@@ -340,14 +380,6 @@ struct ContentView: View {
     private var sheetCloseButton: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Close", systemImage: "xmark") { panel = nil }
-        }
-    }
-
-    private func finishCompose() {
-        searchEditingTask = nil
-        if didCreateTask {
-            didCreateTask = false
-            showToast("Task saved")
         }
     }
 
@@ -469,7 +501,7 @@ struct ContentView: View {
                 let tasksByTag = Dictionary(grouping: records, by: \.tagID)
                 Section {
                     rows(tasksByTag[nil] ?? [], showsCheckbox: true)
-                    Button("New Task") { present(.compose(list, tagID: nil)) }
+                    Button("New Task") { openComposer(from: list) }
                         .tint(.blue)
                 } header: {
                     Text("Untagged")
@@ -477,7 +509,7 @@ struct ContentView: View {
                 ForEach(customList.tags) { tag in
                     Section(tag.name) {
                         rows(tasksByTag[tag.id] ?? [], showsCheckbox: true)
-                        Button("New Task") { present(.compose(list, tagID: tag.id)) }
+                        Button("New Task") { openComposer(from: list, tagID: tag.id) }
                             .tint(.blue)
                     }
                 }
@@ -495,7 +527,7 @@ struct ContentView: View {
             if records.isEmpty && list.list == nil {
                 if list.canCreateTask {
                     ContentUnavailableView("No Tasks", systemImage: list.symbol,
-                                           description: Text("Tap the compose button in the bottom-right corner to create a task."))
+                                           description: Text("Select New Task to create a task."))
                 } else if list == .completed {
                     ContentUnavailableView("No Completed Tasks", systemImage: list.symbol,
                                            description: Text("Tasks you complete appear here."))

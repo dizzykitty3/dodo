@@ -4,8 +4,8 @@ import UIKit
 extension View {
     func confirmSheetDismissal() -> some View { modifier(SheetDismissalGuard()) }
 
-    func confirmUnsavedChanges(_ changed: Bool, pushed: Bool = false, closeTitle: String = "Cancel") -> some View {
-        modifier(UnsavedChanges(changed: changed, pushed: pushed, closeTitle: closeTitle))
+    func confirmUnsavedChanges(_ changed: Bool, pushed: Bool = false, closeTitle: String = "Cancel", onClose: (() -> Void)? = nil) -> some View {
+        modifier(UnsavedChanges(changed: changed, pushed: pushed, closeTitle: closeTitle, onClose: onClose))
     }
 }
 
@@ -14,6 +14,7 @@ private struct UnsavedChanges: ViewModifier {
     let changed: Bool
     let pushed: Bool
     let closeTitle: String
+    let onClose: (() -> Void)?
     @State private var confirming = false
 
     func body(content: Content) -> some View {
@@ -24,21 +25,25 @@ private struct UnsavedChanges: ViewModifier {
                 if !pushed || changed {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(pushed ? "Back" : closeTitle, systemImage: pushed ? "chevron.backward" : "xmark") {
-                            if changed { confirming = true } else { dismiss() }
+                            if changed { confirming = true } else { close() }
                         }
                     }
                 }
             }
             .alert("Discard unsaved changes?", isPresented: $confirming) {
                 Button("Discard Changes", role: .destructive) {
-                    dismiss()
+                    close()
                 }
                 Button("Keep Editing", role: .cancel) {}
             }
     }
 
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
 }
-private struct UnsavedChangesKey: PreferenceKey {
+
+struct UnsavedChangesKey: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
