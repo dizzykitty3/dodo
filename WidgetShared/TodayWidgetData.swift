@@ -12,19 +12,17 @@ nonisolated struct TodayWidgetData: Codable, Equatable {
     }
 
     let tasks: [Task]
-    private let hideUndated: Bool
     private let overdueDays: Int?
     private let todayFirst: Bool?
 
     init(tasks: [Task], rules: TodayRules) {
         self.tasks = tasks
-        hideUndated = rules.hideUndated
         overdueDays = rules.overdueDays
         todayFirst = rules.todayFirst
     }
 
     var rules: TodayRules {
-        TodayRules(hideUndated: hideUndated, overdueDays: overdueDays, todayFirst: todayFirst ?? false)
+        TodayRules(overdueDays: overdueDays, todayFirst: todayFirst ?? false)
     }
 
     static func dayKey(for date: Date) -> String {
@@ -36,18 +34,16 @@ nonisolated struct TodayWidgetData: Codable, Equatable {
 }
 
 nonisolated struct TodayRules: Equatable {
-    var hideUndated = false
     var overdueDays: Int?
     var todayFirst = false
 
     struct Sections<Item> {
         var overdue: [Item] = []
         var today: [Item] = []
-        var undated: [Item] = []
         let todayFirst: Bool
 
         var ordered: [Item] {
-            (todayFirst ? today + overdue : overdue + today) + undated
+            todayFirst ? today + overdue : overdue + today
         }
     }
 
@@ -58,10 +54,7 @@ nonisolated struct TodayRules: Equatable {
         }.map(TodayWidgetData.dayKey(for:))
         var result = Sections<Item>(todayFirst: todayFirst)
         for item in items {
-            guard let day = item[keyPath: dueDay] else {
-                if !hideUndated { result.undated.append(item) }
-                continue
-            }
+            guard let day = item[keyPath: dueDay] else { continue }
             if day == today {
                 result.today.append(item)
             } else if day < today, cutoff.map({ day >= $0 }) ?? true {

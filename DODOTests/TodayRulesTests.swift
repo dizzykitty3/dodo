@@ -13,19 +13,19 @@ struct TodayRulesTests {
         TodayWidgetData.Task(title: "Second", dueDay: "2026-12-15")
     ]
 
-    @Test func defaultsKeepUndatedLastAndPreserveOrderWithinGroups() {
+    @Test func defaultsExcludeUndatedAndPreserveOrderWithinGroups() {
         let sections = TodayRules().sections(tasks, at: date, dueDay: \.dueDay)
-        #expect(sections.ordered.map(\.title) == ["Old", "Boundary", "First", "Second", "Undated"])
+        #expect(sections.ordered.map(\.title) == ["Old", "Boundary", "First", "Second"])
     }
 
-    @Test func previousWidgetSnapshotKeepsUndatedPreference() throws {
-        let json = #"{"tasks":[{"title":"Undated"}],"hideUndated":true}"#
+    @Test func previousWidgetSnapshotIgnoresUndatedPreference() throws {
+        let json = #"{"tasks":[{"title":"Undated"}],"hideUndated":false}"#
         let data = try JSONDecoder().decode(TodayWidgetData.self, from: Data(json.utf8))
-        #expect(data.rules == TodayRules(hideUndated: true))
+        #expect(data.rules.sections(data.tasks, at: date, dueDay: \.dueDay).ordered.isEmpty)
     }
 
     @Test func widgetReevaluatesCutoffAndOrderingAtMidnight() throws {
-        let rules = TodayRules(hideUndated: true, overdueDays: 2, todayFirst: true)
+        let rules = TodayRules(overdueDays: 2, todayFirst: true)
         let snapshot = try JSONEncoder().encode(TodayWidgetData(tasks: tasks, rules: rules))
         let data = try JSONDecoder().decode(TodayWidgetData.self, from: snapshot)
         let today = data.rules.sections(data.tasks, at: date, dueDay: \.dueDay)

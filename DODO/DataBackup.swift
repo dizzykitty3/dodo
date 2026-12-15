@@ -17,11 +17,9 @@ struct BackupPreferences: Codable {
     var todayHideOlderCompletedSubtasks: Bool?
     var todayHideOldOverdue: Bool?
     var todayOverdueDays: Int?
-    var showNoDateCard: Bool?
     var todayBeforeOverdue: Bool?
     var todayPreviewLimit: Int
     var urgentPreviewLimit: Int
-    var hideUndatedFromTodayPreview: Bool
     var sortScheduledByDate: Bool
     var sortCompletedByDate: Bool
     var completedCleanupInterval: Int
@@ -42,7 +40,6 @@ struct BackupPreferences: Codable {
         todayHideOlderCompletedSubtasks = value("todayHideOlderCompletedSubtasks", false)
         todayHideOldOverdue = value("todayHideOldOverdue", false)
         todayOverdueDays = value("todayOverdueDays", 30)
-        showNoDateCard = value("showNoDateCard", false)
         todayBeforeOverdue = value("todayBeforeOverdue", false)
         hideYearProgress = value("hideYearProgress", false)
         showTaskTagBadges = value("showTaskTagBadges", true)
@@ -50,7 +47,6 @@ struct BackupPreferences: Codable {
         newTasksDueToday = value("newTasksDueToday", false)
         todayPreviewLimit = value("todayPreviewLimit", 5)
         urgentPreviewLimit = value("urgentPreviewLimit", 5)
-        hideUndatedFromTodayPreview = value("hideUndatedFromTodayPreview", false)
         sortScheduledByDate = value("sortScheduledByDate", true)
         sortCompletedByDate = value("sortCompletedByDate", true)
         completedCleanupInterval = value("completedCleanupInterval", 0)
@@ -91,10 +87,8 @@ struct BackupPreferences: Codable {
             "todayHideOlderCompletedSubtasks": todayHideOlderCompletedSubtasks ?? false,
             "todayHideOldOverdue": todayHideOldOverdue ?? false,
             "todayOverdueDays": todayOverdueDays ?? 30,
-            "showNoDateCard": showNoDateCard ?? false,
             "todayBeforeOverdue": todayBeforeOverdue ?? false,
             "todayPreviewLimit": todayPreviewLimit, "urgentPreviewLimit": urgentPreviewLimit,
-            "hideUndatedFromTodayPreview": hideUndatedFromTodayPreview,
             "sortScheduledByDate": sortScheduledByDate, "sortCompletedByDate": sortCompletedByDate,
             "completedCleanupInterval": completedCleanupInterval, "trashRetention": trashRetention,
             "listBadgeContent": listBadgeContent, "listBadgeSeparator": listBadgeSeparator,

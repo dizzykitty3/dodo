@@ -99,8 +99,6 @@ struct ContentView: View {
         return CleanupSchedule(policy: policy, deadline: deadline, revision: clockRevision)
     }
 
-    @AppStorage("hideUndatedFromTodayPreview") private var hideUndated = false
-    @AppStorage("showNoDateCard") private var showNoDateCard = false
     @AppStorage("todayPreviewLimit") private var todayPreviewLimit = 5
     @Query(sort: \TaskRecord.createdAt, order: .reverse) private var tasks: [TaskRecord]
     @AppStorage("urgentPreviewLimit") private var urgentPreviewLimit = 5
@@ -127,13 +125,13 @@ struct ContentView: View {
     @State private var editSessionID = UUID()
 
     private var todayRules: TodayRules {
-        TodayRules(hideUndated: hideUndated, overdueDays: hideOldOverdue ? overdueDays : nil,
+        TodayRules(overdueDays: hideOldOverdue ? overdueDays : nil,
                    todayFirst: todayBeforeOverdue)
     }
 
     private var todayWidgetData: TodayWidgetData {
         TodayWidgetData(tasks: tasks.compactMap { task in
-            guard task.completedAt == nil, task.deletedAt == nil else { return nil }
+            guard task.completedAt == nil, task.deletedAt == nil, task.dueDay != nil else { return nil }
             return TodayWidgetData.Task(title: task.title, dueDay: task.dueDay)
         }, rules: todayRules)
     }
@@ -350,7 +348,7 @@ struct ContentView: View {
                 card(.today)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                     card(.scheduled)
-                    if hideUndated || showNoDateCard { card(.noDate) }
+                    card(.noDate)
                     ForEach(lists) { card(.custom($0)) }
                     newListCard
                 }
@@ -369,7 +367,6 @@ struct ContentView: View {
 
     private var settingsPage: some View {
         SettingsView(previewLimit: $todayPreviewLimit, urgentPreviewLimit: $urgentPreviewLimit,
-                     hideUndated: $hideUndated, showNoDateCard: $showNoDateCard,
                      sortScheduled: $sortScheduled, sortCompleted: $sortCompleted,
                      completedCount: archives.reduce(0) { $0 + $1.count } + tasks.filter(\.countedCompletion).count,
                      onImport: {
@@ -497,7 +494,6 @@ struct ContentView: View {
             if let sections {
                 let overdue = sections.overdue
                 let dueToday = sections.today
-                let undated = sections.undated
                 if sections.todayFirst {
                     daySection("Today", dueToday)
                     daySection("Overdue", overdue)
@@ -505,10 +501,6 @@ struct ContentView: View {
                     daySection("Overdue", overdue)
                     daySection("Today", dueToday)
                 }
-                if (!overdue.isEmpty || !dueToday.isEmpty) && !undated.isEmpty {
-                    dateSectionDivider
-                }
-                daySection("No Date", undated)
             } else if let customList = list.list {
                 let tasksByTag = Dictionary(grouping: records, by: \.tagID)
                 Section {

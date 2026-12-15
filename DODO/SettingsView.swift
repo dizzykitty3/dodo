@@ -3,8 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @Binding var previewLimit: Int
     @Binding var urgentPreviewLimit: Int
-    @Binding var hideUndated: Bool
-    @Binding var showNoDateCard: Bool
     @Binding var sortScheduled: Bool
     @Binding var sortCompleted: Bool
     @AppStorage("hideYearProgress") private var hideYearProgress = false
@@ -97,14 +95,6 @@ struct SettingsView: View {
                 Toggle("Hide Year Progress", isOn: $hideYearProgress)
             }
             Section("Urgent Card") { previewLimitPicker($urgentPreviewLimit) }
-            Section {
-                Toggle("Show No Date Card", isOn: Binding(
-                    get: { hideUndated || showNoDateCard }, set: { showNoDateCard = $0 }
-                ))
-                .disabled(hideUndated)
-            } footer: {
-                Text("No Date shows unfinished tasks without a due date. Its card always appears when these tasks are excluded from Today.")
-            }
         }
         .navigationTitle("Home Screen")
         .navigationBarTitleDisplayMode(.inline)
@@ -114,9 +104,6 @@ struct SettingsView: View {
         Form {
             Section("Today Card") { previewLimitPicker($previewLimit) }
             Section {
-                Toggle("Include Tasks Without a Date", isOn: Binding(
-                    get: { !hideUndated }, set: { hideUndated = !$0 }
-                ))
                 Toggle("Hide Older Overdue Tasks", isOn: $hideOldOverdue)
                 if hideOldOverdue {
                     Stepper("Older Than \(overdueDays) Days", value: $overdueDays, in: 1...3650)
