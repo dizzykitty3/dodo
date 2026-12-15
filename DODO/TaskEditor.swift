@@ -18,6 +18,7 @@ struct TaskEditor: View {
     let onAddAnother: ((TaskListRecord?, UUID?) -> Void)?
     let onClose: (() -> Void)?
 
+    @State private var notes: String
     @State private var linkText: String
     @State private var detailsExpanded: Bool
     @State private var titleFocusRequest = 0
@@ -35,6 +36,7 @@ struct TaskEditor: View {
     @FocusState private var focusedField: Field?
     @State private var didSave = false
     @State private var confirmingDelete = false
+    @State private var confirmingNotesRemoval = false
     @State private var errorMessage: String?
 
     init(task: TaskRecord? = nil, duplicate: Bool = false, presetToday: Bool? = nil,
@@ -54,6 +56,7 @@ struct TaskEditor: View {
         _detailsExpanded = State(initialValue: task != nil)
         let date = task?.dueDay.flatMap { try? TaskRecord.dayFormat.parseStrategy.parse($0) } ?? .now
         let rule = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
+        _notes = State(initialValue: task?.notes ?? "")
         _linkText = State(initialValue: task?.link?.absoluteString ?? "")
         _title = State(initialValue: Self.singleLine(task?.title ?? ""))
         _initialDate = State(initialValue: date)
@@ -81,6 +84,8 @@ struct TaskEditor: View {
                         if title.isEmpty { Text("Title").foregroundStyle(.tertiary).allowsHitTesting(false).accessibilityHidden(true) }
                     }
                 if detailsExpanded {
+                    TextField("Notes", text: $notes, axis: .vertical)
+                        .lineLimit(1...8)
                     TextField("Link", text: $linkText, prompt: Text("Website link (optional)"))
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -206,6 +211,10 @@ struct TaskEditor: View {
                     .disabled(!canSave)
             }
         }
+        .confirmationDialog("Remove the notes from this task?", isPresented: $confirmingNotesRemoval, titleVisibility: .visible) {
+            Button("Remove Notes and Save", role: .destructive) { save(confirmRemoval: true) }
+            Button("Cancel", role: .cancel) {}
+        }
         .confirmationDialog("Delete this task and its subtasks?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete task", role: .destructive) {
                 guard let task else { return }
@@ -221,6 +230,7 @@ struct TaskEditor: View {
     private var hasChanges: Bool {
         let originalRule = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
         return title != Self.singleLine(task?.title ?? "") || linkText != (task?.link?.absoluteString ?? "")
+            || notes != (task?.notes ?? "")
             || list != (task?.list ?? presetList) || tagID != (task?.tagID ?? presetTagID)
             || urgent != (task?.isUrgent ?? presetUrgent) || rule != originalRule
             || hasDate != initialHasDate
@@ -269,13 +279,19 @@ struct TaskEditor: View {
         !cleanTitle.isEmpty && !invalidLink && (rule != .custom || (intervalUnit == nil ? !selectedWeekdays.isEmpty : interval != nil))
     }
 
-    private func save(addAnother: Bool = false) {
+    private func save(addAnother: Bool = false, confirmRemoval: Bool = false) {
         guard canSave, !didSave else { return }
+        let notesEmpty = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if task?.notes != nil && notesEmpty && !confirmRemoval {
+            confirmingNotesRemoval = true
+            return
+        }
         let record = task ?? TaskRecord(title: cleanTitle)
         let preserveAnchor = task != nil && record.repeatRule == rule.rawValue
             && hasDate && initialHasDate
             && Calendar.current.isDate(date, inSameDayAs: initialDate)
         if task == nil { context.insert(record) }
+        record.notes = notesEmpty ? nil : notes
         record.link = webURL
         record.title = cleanTitle
         record.repeatRule = rule.rawValue

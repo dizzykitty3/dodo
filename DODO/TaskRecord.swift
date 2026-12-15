@@ -23,6 +23,7 @@ struct Subtask: Codable, Identifiable, Equatable {
 final class TaskRecord {
     var title: String
     var link: URL?
+    var notes: String?
     var createdAt = Date.now
     // Store a calendar day independently of time zone and daylight saving changes.
     var dueDay: String?
@@ -44,6 +45,10 @@ final class TaskRecord {
     var subtasks: [Subtask] = []
 
     init(title: String) { self.title = title }
+
+    func matchesSearch(_ query: String) -> Bool {
+        query.isEmpty || title.localizedStandardContains(query) || notes?.localizedStandardContains(query) == true
+    }
 
     // Older versions allowed completing a parent with unfinished subtasks.
     var displayedSubtasks: [Subtask] {

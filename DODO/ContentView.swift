@@ -263,7 +263,7 @@ struct ContentView: View {
                         searchResults(from: source)
                             .navigationTitle("Search")
                             .navigationBarTitleDisplayMode(.inline)
-                            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search tasks")
+                            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search titles and notes")
                             .toolbar { sheetCloseButton }
                     case .newList:
                         CustomListEditor()
@@ -432,7 +432,7 @@ struct ContentView: View {
 
     private func searchResults(from searchSource: TaskList) -> some View {
         let matches = tasks.filter {
-            ($0.deletedAt == nil || searchSource == .deleted) && (query.isEmpty || $0.title.localizedStandardContains(query))
+            ($0.deletedAt == nil || searchSource == .deleted) && $0.matchesSearch(query)
         }
         let localIDs = Set(items(searchSource).map(\.persistentModelID))
         return List {
@@ -871,6 +871,9 @@ private struct TaskBadges: View {
             }
             if record.repeatRule != RepeatRule.never.rawValue {
                 Image(systemName: "repeat").accessibilityLabel("Repeating")
+            }
+            if record.notes != nil {
+                Image(systemName: "note.text").accessibilityLabel("Has notes")
             }
             if dateBadge.isVisible, let day = record.dueDay {
                 TaskDateBadge(day: day)

@@ -142,6 +142,7 @@ enum CompletedTaskCleanup {
             next.repeatDay = recurrenceDay(for: record, scheduled: scheduled ?? completion)
         }
         next.link = record.link
+        next.notes = record.notes
         next.list = record.list
         next.tagID = record.tagID
         next.isUrgent = record.isUrgent

@@ -22,6 +22,7 @@ import Testing
         store.mainContext.insert(list)
         task.list = list
         task.tagID = tag.id
+        task.notes = "Read the report\nCheck budget"
         task.link = URL(string: "https://example.com/review")
         task.dueDay = "2026-11-09"
         task.repeatRule = RepeatRule.weekly.rawValue
@@ -35,12 +36,16 @@ import Testing
         let store = try openStore()
         let task = try #require(store.mainContext.fetch(FetchDescriptor<TaskRecord>()).first)
         #expect(task.dueDay == "2026-11-09" && task.isUrgent && task.repeatDay == 2)
+        #expect(task.notes == "Read the report\nCheck budget")
+        #expect(task.matchesSearch("BUDGET"))
+        #expect(task.matchesSearch("weekly"))
         #expect(task.link?.absoluteString == "https://example.com/review")
         #expect(task.subtasks.first?.isComplete == true)
         let list = try #require(task.list)
         let tag = try #require(list.tags.first)
         #expect(tag.name == "Planning" && task.tagID == tag.id)
         try list.deleteKeepingTasks(in: store.mainContext)
+        task.notes = nil
         task.link = nil
         task.title = "Review"
         task.subtasks = []
@@ -49,6 +54,7 @@ import Testing
     do {
         let store = try openStore()
         let task = try #require(store.mainContext.fetch(FetchDescriptor<TaskRecord>()).first)
+        #expect(task.notes == nil && !task.matchesSearch("budget"))
         #expect(task.title == "Review" && task.subtasks.isEmpty && task.link == nil)
         #expect(task.list == nil && task.tagID == nil)
         store.mainContext.delete(task)

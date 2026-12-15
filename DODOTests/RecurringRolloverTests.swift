@@ -13,6 +13,7 @@ import Testing
     task.dueDay = "2026-11-15"
     task.repeatRule = RepeatRule.daily.rawValue
     task.isUrgent = true
+    task.notes = "Bring a notebook"
     task.link = URL(string: "https://example.com")
     task.subtasks = [Subtask(title: "First", isComplete: true), Subtask(title: "Second")]
     let list = TaskListRecord(name: "Home")
@@ -27,6 +28,7 @@ import Testing
     #expect(records.count == 2 && task.completedAt == now && task.countedCompletion)
     #expect(task.dueDay == "2026-11-15" && task.subtasks.allSatisfy(\.isComplete))
     #expect(next.dueDay == "2026-11-16" && next.title == task.title)
+    #expect(next.notes == task.notes)
     #expect(next.isUrgent && next.link == task.link && next.list === list && next.tagID == task.tagID)
     #expect(next.subtasks.count == 2 && next.subtasks.allSatisfy { !$0.isComplete })
     #expect(next.occurrenceKey == task.successorKey)

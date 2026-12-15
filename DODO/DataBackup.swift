@@ -117,6 +117,7 @@ struct BackupList: Codable {
 struct BackupTask: Codable {
     var title: String
     var link: URL?
+    var notes: String?
     var createdAt: Date
     var dueDay: String?
     var repeatRule: String
@@ -137,6 +138,7 @@ struct BackupTask: Codable {
     var subtasks: [Subtask]
 
     init(_ task: TaskRecord, listID: UUID?) {
+        notes = task.notes
         title = task.title; link = task.link; createdAt = task.createdAt; dueDay = task.dueDay
         repeatIntervalUnit = task.repeatIntervalUnit; repeatInterval = task.repeatInterval
         repeatRule = task.repeatRule; repeatDay = task.repeatDay; repeatWeekdays = task.repeatWeekdays
@@ -342,6 +344,7 @@ enum BackupStore {
             let keyMap = Dictionary(uniqueKeysWithValues: keys.map { ($0, mode == .merge ? UUID() : $0) })
             for incoming in backup.tasks {
                 let task = TaskRecord(title: incoming.title)
+                task.notes = incoming.notes
                 task.link = incoming.link; task.createdAt = incoming.createdAt; task.dueDay = incoming.dueDay
                 task.repeatRule = incoming.repeatRule; task.repeatDay = incoming.repeatDay
                 task.repeatIntervalUnit = incoming.repeatIntervalUnit; task.repeatInterval = incoming.repeatInterval

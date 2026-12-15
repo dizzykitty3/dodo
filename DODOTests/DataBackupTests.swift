@@ -29,6 +29,7 @@ private func backupStore() throws -> ModelContainer {
     source.mainContext.insert(TaskListRecord(name: "Empty list"))
     let task = TaskRecord(title: "Review")
     task.createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+    task.notes = "First line\nSecond line"
     task.link = URL(string: "https://example.com")
     task.dueDay = "2026-11-15"
     task.repeatRule = RepeatRule.custom.rawValue
@@ -61,6 +62,7 @@ private func backupStore() throws -> ModelContainer {
     let tasks = try destination.mainContext.fetch(FetchDescriptor<TaskRecord>())
     let restored = try #require(tasks.first)
     #expect(tasks.count == 1 && restored.title == "Review")
+    #expect(restored.notes == task.notes)
     #expect(restored.link == task.link && restored.createdAt == task.createdAt)
     #expect(restored.completedAt == task.completedAt && restored.deletedAt == task.deletedAt)
     #expect(restored.restoredCompletion == task.restoredCompletion && restored.countedCompletion)
