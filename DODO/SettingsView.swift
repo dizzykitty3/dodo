@@ -3,7 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Binding var previewLimit: Int
     @Binding var urgentPreviewLimit: Int
-    @Binding var hideUndatedFromTodayPreview: Bool
+    @Binding var hideUndated: Bool
+    @Binding var showNoDateCard: Bool
     @Binding var sortScheduled: Bool
     @Binding var sortCompleted: Bool
     @AppStorage("hideYearProgress") private var hideYearProgress = false
@@ -80,6 +81,7 @@ struct SettingsView: View {
         Form {
             Section {
                 NavigationLink("Home Screen") { homeSettings }
+                NavigationLink("Today") { todaySettings }
             }
             Section {
                 NavigationLink("Badge Settings") { badgeSettings }
@@ -95,24 +97,41 @@ struct SettingsView: View {
                 Toggle("Hide Year Progress", isOn: $hideYearProgress)
             }
             Section("Urgent Card") { previewLimitPicker($urgentPreviewLimit) }
-            Section("Today Card") {
-                previewLimitPicker($previewLimit)
-                Toggle("Hide Tasks Without a Date", isOn: $hideUndatedFromTodayPreview)
-            }
             Section {
-                Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
+                Toggle("Show No Date Card", isOn: Binding(
+                    get: { hideUndated || showNoDateCard }, set: { showNoDateCard = $0 }
+                ))
+                .disabled(hideUndated)
+            } footer: {
+                Text("No Date shows unfinished tasks without a due date. Its card always appears when these tasks are excluded from Today.")
+            }
+        }
+        .navigationTitle("Home Screen")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var todaySettings: some View {
+        Form {
+            Section("Today Card") { previewLimitPicker($previewLimit) }
+            Section {
+                Toggle("Include Tasks Without a Date", isOn: Binding(
+                    get: { !hideUndated }, set: { hideUndated = !$0 }
+                ))
                 Toggle("Hide Older Overdue Tasks", isOn: $hideOldOverdue)
                 if hideOldOverdue {
                     Stepper("Older Than \(overdueDays) Days", value: $overdueDays, in: 1...3650)
                 }
                 Toggle("Show Today Before Overdue", isOn: $todayBeforeOverdue)
             } header: {
-                Text("Today Page")
+                Text("Dates and Order")
             } footer: {
-                Text("Unfinished subtasks stay visible. Hidden overdue tasks remain in other lists.")
+                Text("Date filters and task order apply to the Today card, list, and widget. Hidden overdue tasks remain in Scheduled.")
+            }
+            Section("Subtasks") {
+                Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
             }
         }
-        .navigationTitle("Home Screen")
+        .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
     }
 

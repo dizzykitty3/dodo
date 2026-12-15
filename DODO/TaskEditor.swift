@@ -10,7 +10,6 @@ struct TaskEditor: View {
     let presetTagID: UUID?
     @State private var list: TaskListRecord?
     @State private var tagID: UUID?
-    let presetToday: Bool
     let presetUrgent: Bool
     @State private var initialDate: Date
     @State private var initialHasDate: Bool
@@ -37,12 +36,11 @@ struct TaskEditor: View {
     @State private var confirmingDelete = false
     @State private var errorMessage: String?
 
-    init(task: TaskRecord? = nil, presetToday: Bool = false, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
+    init(task: TaskRecord? = nil, presetToday: Bool? = nil, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
         self.presetTagID = presetTagID
         _tagID = State(initialValue: task?.tagID ?? presetTagID)
         self.presetList = presetList
         _list = State(initialValue: task?.list ?? presetList)
-        self.presetToday = presetToday
         self.presetUrgent = presetUrgent
         self.onDelete = onDelete
         self.onCreate = onCreate
@@ -56,7 +54,7 @@ struct TaskEditor: View {
         _initialDate = State(initialValue: date)
         _date = State(initialValue: date)
         let startsWithDate = task.map { $0.dueDay != nil }
-            ?? (presetToday || UserDefaults.standard.bool(forKey: "newTasksDueToday"))
+            ?? (presetToday ?? UserDefaults.standard.bool(forKey: "newTasksDueToday"))
         _hasDate = State(initialValue: startsWithDate)
         _initialHasDate = State(initialValue: startsWithDate)
         _rule = State(initialValue: rule)

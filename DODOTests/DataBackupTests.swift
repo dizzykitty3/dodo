@@ -14,6 +14,7 @@ private func backupStore() throws -> ModelContainer {
     let suite = "dodo-backup-tests-\(UUID())"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(true, forKey: "showNoDateCard")
     defaults.set(2, forKey: "todayPreviewLimit")
     defaults.set("dd/MM/yyyy", forKey: "dateBadgeInitialPattern")
     defaults.set(true, forKey: "dateBadgeInitialized")
@@ -55,6 +56,7 @@ private func backupStore() throws -> ModelContainer {
     destination.mainContext.insert(TaskRecord(title: "Local task"))
     destination.mainContext.insert(TaskListRecord(name: "Local list"))
     destination.mainContext.insert(CompletionArchive(count: 99))
+    defaults.set(false, forKey: "showNoDateCard")
     defaults.set(5, forKey: "todayPreviewLimit")
     defaults.set(true, forKey: "dateBadgeAbbreviatesMonth")
     try BackupStore.apply(backup, mode: .replace, context: destination.mainContext, defaults: defaults)
@@ -71,6 +73,7 @@ private func backupStore() throws -> ModelContainer {
     #expect(restored.subtasks == task.subtasks && restored.list?.tags.count == 2)
     #expect(try destination.mainContext.fetchCount(FetchDescriptor<TaskListRecord>()) == 2)
     #expect(try destination.mainContext.fetch(FetchDescriptor<CompletionArchive>()).map(\.count) == [8])
+    #expect(defaults.bool(forKey: "showNoDateCard"))
     #expect(defaults.integer(forKey: "todayPreviewLimit") == 2)
     #expect(!defaults.bool(forKey: "dateBadgeAbbreviatesMonth"))
     #expect(defaults.string(forKey: "dateBadgeInitialPattern") == "dd/MM/yyyy")

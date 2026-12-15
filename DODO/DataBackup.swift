@@ -17,6 +17,7 @@ struct BackupPreferences: Codable {
     var todayHideOlderCompletedSubtasks: Bool?
     var todayHideOldOverdue: Bool?
     var todayOverdueDays: Int?
+    var showNoDateCard: Bool?
     var todayBeforeOverdue: Bool?
     var todayPreviewLimit: Int
     var urgentPreviewLimit: Int
@@ -41,6 +42,7 @@ struct BackupPreferences: Codable {
         todayHideOlderCompletedSubtasks = value("todayHideOlderCompletedSubtasks", false)
         todayHideOldOverdue = value("todayHideOldOverdue", false)
         todayOverdueDays = value("todayOverdueDays", 30)
+        showNoDateCard = value("showNoDateCard", false)
         todayBeforeOverdue = value("todayBeforeOverdue", false)
         hideYearProgress = value("hideYearProgress", false)
         showTaskTagBadges = value("showTaskTagBadges", true)
@@ -89,6 +91,7 @@ struct BackupPreferences: Codable {
             "todayHideOlderCompletedSubtasks": todayHideOlderCompletedSubtasks ?? false,
             "todayHideOldOverdue": todayHideOldOverdue ?? false,
             "todayOverdueDays": todayOverdueDays ?? 30,
+            "showNoDateCard": showNoDateCard ?? false,
             "todayBeforeOverdue": todayBeforeOverdue ?? false,
             "todayPreviewLimit": todayPreviewLimit, "urgentPreviewLimit": urgentPreviewLimit,
             "hideUndatedFromTodayPreview": hideUndatedFromTodayPreview,

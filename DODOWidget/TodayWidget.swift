@@ -32,9 +32,8 @@ private struct TodayProvider: TimelineProvider {
     }
 
     private func entry(at date: Date, data: TodayWidgetData?) -> TodayEntry {
-        let today = data?.today(on: TodayWidgetData.dayKey(for: date)) ?? []
-        let preview = today.filter { data?.hideUndated != true || $0.dueDay != nil }
-        return TodayEntry(date: date, count: today.count, titles: preview.prefix(3).map(\.title))
+        let today = data.map { $0.rules.sections($0.tasks, at: date, dueDay: \.dueDay).ordered } ?? []
+        return TodayEntry(date: date, count: today.count, titles: today.prefix(3).map(\.title))
     }
 }
 

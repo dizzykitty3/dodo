@@ -3,9 +3,9 @@ import SwiftData
 import WidgetKit
 
 enum TaskList: Hashable, Identifiable {
-    case today, urgent, completed, scheduled, all, inProgress, deleted, custom(TaskListRecord)
+    case today, urgent, completed, scheduled, noDate, all, inProgress, deleted, custom(TaskListRecord)
 
-    static let builtIns: [TaskList] = [.urgent, .today, .scheduled, .all, .inProgress, .completed, .deleted]
+    static let builtIns: [TaskList] = [.urgent, .today, .scheduled, .noDate, .all, .inProgress, .completed, .deleted]
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum TaskList: Hashable, Identifiable {
         case .urgent: "Urgent"
         case .completed: "Completed"
         case .scheduled: "Scheduled"
+        case .noDate: "No Date"
         case .all: "All Tasks"
         case .inProgress: "In Progress"
         case .deleted: "Recently Deleted"
@@ -37,6 +38,7 @@ enum TaskList: Hashable, Identifiable {
         case .urgent: Color(red: 0.73, green: 0.39, blue: 0.54)
         case .completed: Color(red: 0.46, green: 0.50, blue: 0.53)
         case .scheduled: Color(red: 0.74, green: 0.44, blue: 0.44)
+        case .noDate: Color.indigo
         }
     }
     var canCreateTask: Bool { self != .completed && self != .deleted }
@@ -51,6 +53,7 @@ enum TaskList: Hashable, Identifiable {
         case .urgent: "star.fill"
         case .completed: "checkmark"
         case .scheduled: "calendar"
+        case .noDate: "calendar.badge.minus"
         }
     }
 }
@@ -96,7 +99,8 @@ struct ContentView: View {
         return CleanupSchedule(policy: policy, deadline: deadline, revision: clockRevision)
     }
 
-    @AppStorage("hideUndatedFromTodayPreview") private var hideUndatedFromTodayPreview = false
+    @AppStorage("hideUndatedFromTodayPreview") private var hideUndated = false
+    @AppStorage("showNoDateCard") private var showNoDateCard = false
     @AppStorage("todayPreviewLimit") private var todayPreviewLimit = 5
     @Query(sort: \TaskRecord.createdAt, order: .reverse) private var tasks: [TaskRecord]
     @AppStorage("urgentPreviewLimit") private var urgentPreviewLimit = 5
@@ -122,11 +126,16 @@ struct ContentView: View {
     @State private var searchEditingTask: TaskRecord?
     @State private var editSessionID = UUID()
 
+    private var todayRules: TodayRules {
+        TodayRules(hideUndated: hideUndated, overdueDays: hideOldOverdue ? overdueDays : nil,
+                   todayFirst: todayBeforeOverdue)
+    }
+
     private var todayWidgetData: TodayWidgetData {
         TodayWidgetData(tasks: tasks.compactMap { task in
             guard task.completedAt == nil, task.deletedAt == nil else { return nil }
             return TodayWidgetData.Task(title: task.title, dueDay: task.dueDay)
-        }, hideUndated: hideUndatedFromTodayPreview)
+        }, rules: todayRules)
     }
 
     var body: some View {
@@ -180,7 +189,8 @@ struct ContentView: View {
             Tab("New Task", systemImage: "square.and.pencil", value: MainPage.compose, role: composeTabRole) {
                 NavigationStack {
                     if let draft = composeDraft {
-                        TaskEditor(presetToday: draft.source == .today, presetUrgent: draft.source == .urgent,
+                        TaskEditor(presetToday: draft.presetToday,
+                                   presetUrgent: draft.source == .urgent,
                                    presetList: draft.source?.list, presetTagID: draft.tagID,
                                    onCreate: { showToast("Task saved") },
                                    onClose: { selectPage(.tab(draft.returnPage)) })
@@ -285,6 +295,14 @@ struct ContentView: View {
         let source: TaskList?
         let tagID: UUID?
         let returnPage: MainPage
+
+        var presetToday: Bool? {
+            switch source {
+            case .today: true
+            case .noDate: false
+            default: nil
+            }
+        }
     }
 
     private var tabSelection: Binding<MainPage> {
@@ -332,6 +350,7 @@ struct ContentView: View {
                 card(.today)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                     card(.scheduled)
+                    if hideUndated || showNoDateCard { card(.noDate) }
                     ForEach(lists) { card(.custom($0)) }
                     newListCard
                 }
@@ -350,7 +369,7 @@ struct ContentView: View {
 
     private var settingsPage: some View {
         SettingsView(previewLimit: $todayPreviewLimit, urgentPreviewLimit: $urgentPreviewLimit,
-                     hideUndatedFromTodayPreview: $hideUndatedFromTodayPreview,
+                     hideUndated: $hideUndated, showNoDateCard: $showNoDateCard,
                      sortScheduled: $sortScheduled, sortCompleted: $sortCompleted,
                      completedCount: archives.reduce(0) { $0 + $1.count } + tasks.filter(\.countedCompletion).count,
                      onImport: {
@@ -472,18 +491,14 @@ struct ContentView: View {
     }
 
     private func taskRows(in list: TaskList) -> some View {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -max(1, min(overdueDays, 3650)), to: .now)!
-            .formatted(TaskRecord.dayFormat)
-        let records = items(list, includePending: true).filter { record in
-            list != .today || !hideOldOverdue || record.dueDay.map { $0 >= cutoff } ?? true
-        }
+        let sections = list == .today ? todaySections(includePending: true) : nil
+        let records = sections?.ordered ?? items(list, includePending: true)
         return List {
-            if list == .today {
-                let today = Date.now.formatted(TaskRecord.dayFormat)
-                let overdue = records.filter { $0.dueDay.map { $0 < today } ?? false }
-                let dueToday = records.filter { $0.dueDay == today }
-                let undated = records.filter { $0.dueDay == nil }
-                if todayBeforeOverdue {
+            if let sections {
+                let overdue = sections.overdue
+                let dueToday = sections.today
+                let undated = sections.undated
+                if sections.todayFirst {
                     daySection("Today", dueToday)
                     daySection("Overdue", overdue)
                 } else {
@@ -522,7 +537,13 @@ struct ContentView: View {
         .environment(\.showsTaskListBadge, list.list == nil)
         .overlay {
             if records.isEmpty && list.list == nil {
-                if list.canCreateTask {
+                if list == .noDate {
+                    ContentUnavailableView("No Undated Tasks", systemImage: list.symbol,
+                                           description: Text("Choose New Task and leave Set Date off to add a task without a due date."))
+                } else if list == .today {
+                    ContentUnavailableView("No Tasks for Today", systemImage: list.symbol,
+                                           description: Text("Tasks due today and overdue tasks appear here. Choose New Task to add one for today."))
+                } else if list.canCreateTask {
                     ContentUnavailableView("No Tasks", systemImage: list.symbol,
                                            description: Text("Select New Task to create a task."))
                 } else if list == .completed {
@@ -603,21 +624,30 @@ struct ContentView: View {
         }
     }
 
+    private func isActive(_ task: TaskRecord, includePending: Bool) -> Bool {
+        task.completedAt == nil || (includePending && pendingRemoval[task.persistentModelID] == task.completedAt)
+    }
+
+    private func todaySections(includePending: Bool) -> TodayRules.Sections<TaskRecord> {
+        let active = tasks.filter { $0.deletedAt == nil && isActive($0, includePending: includePending) }
+        return todayRules.sections(active, at: .now, dueDay: \.dueDay)
+    }
+
     private func items(_ list: TaskList, includePending: Bool = false) -> [TaskRecord] {
-        let today = Date.now.formatted(TaskRecord.dayFormat)
+        if list == .today { return todaySections(includePending: includePending).ordered }
         return tasks.filter { task in
             if list == .deleted { return task.deletedAt != nil }
             guard task.deletedAt == nil else { return false }
             if list == .all { return true }
             if list == .completed { return task.completedAt != nil }
-            guard task.completedAt == nil || (includePending && pendingRemoval[task.persistentModelID] == task.completedAt) else { return false }
+            guard isActive(task, includePending: includePending) else { return false }
             switch list {
             case .all, .inProgress: return true
-            case .today: return task.dueDay.map { $0 <= today } ?? true
+            case .noDate: return task.dueDay == nil
             case .urgent: return task.isUrgent
             case .scheduled: return task.dueDay != nil
             case .custom(let list): return task.list == list
-            case .completed, .deleted: return false
+            case .today, .completed, .deleted: return false
             }
         }
     }
@@ -656,8 +686,7 @@ struct ContentView: View {
                             Text("\(entries.count)").font(.title.bold()).monospacedDigit()
                         }
                         if list.hasPreview {
-                            let preview = list == .today && hideUndatedFromTodayPreview ? entries.filter { $0.dueDay != nil } : entries
-                            ForEach(preview.prefix(limit == -1 ? entries.count : max(0, limit))) { task in
+                            ForEach(entries.prefix(limit == -1 ? entries.count : max(0, limit))) { task in
                                 Divider().overlay(.white.opacity(0.25))
                                 HStack(spacing: 10) {
                                     Image(systemName: "circle").foregroundStyle(.white.opacity(0.7))
