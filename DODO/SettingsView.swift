@@ -18,6 +18,7 @@ struct SettingsView: View {
     var dateBadge = DateBadgePreferences()
     let completedCount: Int
     var onImport: () -> Void = {}
+    @State private var showingSnapshots = false
 
     var body: some View {
         Form {
@@ -65,7 +66,10 @@ struct SettingsView: View {
             } footer: {
                 Text("Auto Clear moves completed tasks to Recently Deleted after completion. Future repeat occurrences are kept. Auto Delete permanently deletes tasks after they enter Recently Deleted.")
             }
-            DataTransferSection(onImport: onImport)
+            DataTransferSection(onImport: onImport, showingSnapshots: $showingSnapshots)
+        }
+        .navigationDestination(isPresented: $showingSnapshots) {
+            ImportSnapshotsView(onRestore: onImport)
         }
         .navigationTitle("Tasks")
         .navigationBarTitleDisplayMode(.inline)

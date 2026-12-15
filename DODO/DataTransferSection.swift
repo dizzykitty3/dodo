@@ -48,7 +48,7 @@ struct DataTransferSection: View {
     @State private var errorMessage: String?
     @State private var successMessage: String?
     @State private var imported = false
-    @State private var showingSnapshots = false
+    @Binding var showingSnapshots: Bool
     @State private var hasSnapshots = false
 
     var body: some View {
@@ -94,17 +94,6 @@ struct DataTransferSection: View {
         .alert("Couldn’t Transfer Data", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(errorMessage ?? "") }
-        .sheet(isPresented: $showingSnapshots, onDismiss: refreshSnapshots) {
-            NavigationStack {
-                ImportSnapshotsView(onRestore: onImport)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close", systemImage: "xmark") { showingSnapshots = false }
-                        }
-                    }
-            }
-            .presentationDetents([.large])
-        }
         .alert("Done", isPresented: Binding(get: { successMessage != nil }, set: { if !$0 { successMessage = nil } })) {
             if imported && hasSnapshots {
                 Button("View Snapshots") { showingSnapshots = true }
