@@ -290,7 +290,7 @@ enum BackupStore {
     }
 
     static func apply(_ backup: DODOBackup, mode: ImportMode, context: ModelContext,
-                      defaults: UserDefaults = .standard) throws {
+                      defaults: UserDefaults = .standard, applyPreferences: Bool = true) throws {
         try backup.validate()
         // Save preexisting edits before starting a single, rollback-safe database update.
         try context.save()
@@ -370,7 +370,7 @@ enum BackupStore {
             throw error
         }
         // Never replace preferences until the database has been saved successfully.
-        if mode == .replace { backup.preferences.apply(to: defaults) }
+        if mode == .replace && applyPreferences { backup.preferences.apply(to: defaults) }
     }
 
     private static func matches(_ left: String, _ right: String) -> Bool {

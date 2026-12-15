@@ -18,7 +18,7 @@ struct BackupDocument: FileDocument {
     }
 }
 
-private nonisolated struct BackupFileContents: Sendable {
+nonisolated struct BackupFileContents: Sendable {
     let data: Data
 
     static func read(_ url: URL) throws -> Self {
