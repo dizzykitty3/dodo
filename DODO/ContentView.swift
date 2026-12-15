@@ -263,7 +263,7 @@ struct ContentView: View {
                         searchResults(from: source)
                             .navigationTitle("Search")
                             .navigationBarTitleDisplayMode(.inline)
-                            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search titles and notes")
+                            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search tasks")
                             .toolbar { sheetCloseButton }
                     case .newList:
                         CustomListEditor()
@@ -431,18 +431,20 @@ struct ContentView: View {
     }
 
     private func searchResults(from searchSource: TaskList) -> some View {
-        let matches = tasks.filter {
-            ($0.deletedAt == nil || searchSource == .deleted) && $0.matchesSearch(query)
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = tasks.compactMap { record -> TaskSearchResult? in
+            guard record.deletedAt == nil || searchSource == .deleted else { return nil }
+            return TaskSearchResult(record, query: term)
         }
-        let localIDs = Set(items(searchSource).map(\.persistentModelID))
         return List {
             if searchSource == .all {
-                rows(matches, showsCheckbox: false)
+                searchRows(matches)
             } else {
-                let local = matches.filter { localIDs.contains($0.persistentModelID) }
-                let other = matches.filter { !localIDs.contains($0.persistentModelID) }
-                if !local.isEmpty { Section(searchSource.title) { rows(local, showsCheckbox: false) } }
-                if !other.isEmpty { Section("Other Tasks") { rows(other, showsCheckbox: false) } }
+                let localIDs = Set(items(searchSource).map(\.persistentModelID))
+                let local = matches.filter { localIDs.contains($0.record.persistentModelID) }
+                let other = matches.filter { !localIDs.contains($0.record.persistentModelID) }
+                if !local.isEmpty { Section(searchSource.title) { searchRows(local) } }
+                if !other.isEmpty { Section("Other Tasks") { searchRows(other) } }
             }
         }
         .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
@@ -512,7 +514,7 @@ struct ContentView: View {
             } else if let customList = list.list {
                 let tasksByTag = Dictionary(grouping: records, by: \.tagID)
                 Section {
-                    rows(tasksByTag[nil] ?? [], showsCheckbox: true)
+                    rows(tasksByTag[nil] ?? [])
                     Button("New Task") { openComposer(from: list) }
                         .tint(.blue)
                 } header: {
@@ -520,7 +522,7 @@ struct ContentView: View {
                 }
                 ForEach(customList.tags) { tag in
                     Section(tag.name) {
-                        rows(tasksByTag[tag.id] ?? [], showsCheckbox: true)
+                        rows(tasksByTag[tag.id] ?? [])
                         Button("New Task") { openComposer(from: list, tagID: tag.id) }
                             .tint(.blue)
                     }
@@ -528,9 +530,9 @@ struct ContentView: View {
             } else if list == .scheduled && sortScheduled {
                 scheduledSections(records, today: .now)
             } else if list == .completed && sortCompleted {
-                rows(records.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }, showsCheckbox: true)
+                rows(records.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) })
             } else {
-                rows(records, showsCheckbox: true)
+                rows(records)
             }
         }
         .environment(\.hidesOlderCompletedSubtasks, list == .today && hideOlderCompletedSubtasks)
@@ -559,38 +561,51 @@ struct ContentView: View {
 
     @ViewBuilder
     private func daySection(_ title: String, _ records: [TaskRecord]) -> some View {
-        if !records.isEmpty { Section(title) { rows(records, showsCheckbox: true) } }
+        if !records.isEmpty { Section(title) { rows(records) } }
     }
 
-    private func rows(_ records: [TaskRecord], showsCheckbox: Bool) -> some View {
+    private func rows(_ records: [TaskRecord]) -> some View {
         ForEach(records) { record in
-            if record.deletedAt != nil {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            TaskTitle(title: record.title)
-                            TaskBadges(record: record)
-                        }
-                        TaskListDetails(quickActionRecord: nil, badgeTitle: listBadge.title(for: record))
+            taskRow(record, showsCheckbox: true)
+        }
+    }
+
+    private func searchRows(_ matches: [TaskSearchResult]) -> some View {
+        ForEach(matches) { match in
+            taskRow(match.record, showsCheckbox: false, details: match.details)
+        }
+    }
+
+    @ViewBuilder
+    private func taskRow(_ record: TaskRecord, showsCheckbox: Bool, details: [TaskSearchResult.Detail] = []) -> some View {
+        if record.deletedAt != nil {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        TaskTitle(title: record.title)
+                        TaskBadges(record: record)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Restore") {
-                        record.restoredCompletion = record.completedAt
-                        record.deletedAt = nil
-                        do { try context.save(); showToast("Task restored") }
-                        catch { context.rollback(); storageError = error.localizedDescription }
-                    }
-                    .buttonStyle(.glass)
+                    let badgeTitle = listBadge.title(for: record)
+                    SearchDetails(details: details, badgeTitle: badgeTitle)
+                    TaskListDetails(quickActionRecord: nil, badgeTitle: badgeTitle)
                 }
-            } else {
-                CompletionRow(record: record, onEdit: {
-                    editSessionID = UUID()
-                    if panel?.isSearch == true { searchEditingTask = record }
-                    else { editingTask = record }
-                },
-                              toggle: showsCheckbox ? { child in try toggleCompletion(record, child: child) } : nil)
-                .modifier(TaskQuickActions(record: record, lists: lists, onDuplicate: { showToast("Task duplicated") }))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Restore") {
+                    record.restoredCompletion = record.completedAt
+                    record.deletedAt = nil
+                    do { try context.save(); showToast("Task restored") }
+                    catch { context.rollback(); storageError = error.localizedDescription }
+                }
+                .buttonStyle(.glass)
             }
+        } else {
+            CompletionRow(record: record, searchDetails: details, onEdit: {
+                editSessionID = UUID()
+                if panel?.isSearch == true { searchEditingTask = record }
+                else { editingTask = record }
+            },
+                          toggle: showsCheckbox ? { child in try toggleCompletion(record, child: child) } : nil)
+            .modifier(TaskQuickActions(record: record, lists: lists, onDuplicate: { showToast("Task duplicated") }))
         }
     }
 
@@ -725,6 +740,7 @@ private struct CompletionRow: View {
     @Environment(\.hidesOlderCompletedSubtasks) private var hidesOlderCompletedSubtasks
     private var listBadge = ListBadgePreferences()
     let record: TaskRecord
+    let searchDetails: [TaskSearchResult.Detail]
     let onEdit: () -> Void
     let toggle: ((UUID?) throws -> Void)?
     @State private var errorMessage: String?
@@ -766,9 +782,12 @@ private struct CompletionRow: View {
                 HStack(alignment: .center, spacing: 6) {
                     VStack(alignment: .leading, spacing: 0) {
                         Button(action: onEdit) {
-                            HStack {
-                                TaskTitle(title: record.title).strikethrough(completed)
-                                TaskBadges(record: record)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    TaskTitle(title: record.title).strikethrough(completed)
+                                    TaskBadges(record: record)
+                                }
+                                SearchDetails(details: searchDetails, badgeTitle: details.badgeTitle)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -811,6 +830,31 @@ private struct CompletionRow: View {
         .alert("Couldn’t update task", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") { errorMessage = nil }
         } message: { Text(errorMessage ?? "") }
+    }
+}
+
+private struct SearchDetails: View {
+    let details: [TaskSearchResult.Detail]
+    let badgeTitle: String?
+
+    var body: some View {
+        ForEach(details.indices, id: \.self) { index in
+            Group {
+                switch details[index] {
+                case .subtask(let text): Label(text, systemImage: "checklist")
+                case .note(let text): Label(text, systemImage: "note.text")
+                case .list(let text):
+                    if badgeTitle?.contains(text) != true { Label(text, systemImage: "list.bullet") }
+                case .tag(let text):
+                    if badgeTitle?.contains(text) != true { Label(text, systemImage: "tag") }
+                case .link(let text): Label(text, systemImage: "link")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

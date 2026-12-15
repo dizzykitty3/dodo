@@ -46,8 +46,9 @@ final class TaskRecord {
 
     init(title: String) { self.title = title }
 
-    func matchesSearch(_ query: String) -> Bool {
-        query.isEmpty || title.localizedStandardContains(query) || notes?.localizedStandardContains(query) == true
+    var tagName: String? {
+        guard let tagID else { return nil }
+        return list?.tags.first { $0.id == tagID }?.name
     }
 
     // Older versions allowed completing a parent with unfinished subtasks.

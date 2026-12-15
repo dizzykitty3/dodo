@@ -42,8 +42,7 @@ struct ListBadgePreferences: DynamicProperty {
 
     func title(for record: TaskRecord) -> String? {
         guard let list = record.list else { return nil }
-        let tag = record.tagID.flatMap { id in list.tags.first { $0.id == id }?.name }
-        return title(list: list.name, tag: tag)
+        return title(list: list.name, tag: record.tagName)
     }
 }
 
