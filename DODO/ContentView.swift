@@ -3,9 +3,9 @@ import SwiftData
 import WidgetKit
 
 enum TaskList: Hashable, Identifiable {
-    case today, urgent, completed, scheduled, noDate, all, inProgress, deleted, custom(TaskListRecord)
+    case today, urgent, completed, scheduled, noDate, all, incomplete, deleted, custom(TaskListRecord)
 
-    static let builtIns: [TaskList] = [.urgent, .today, .scheduled, .noDate, .all, .inProgress, .completed, .deleted]
+    static let builtIns: [TaskList] = [.urgent, .today, .scheduled, .noDate, .all, .incomplete, .completed, .deleted]
 
     var title: String {
         switch self {
@@ -15,7 +15,7 @@ enum TaskList: Hashable, Identifiable {
         case .scheduled: "Scheduled"
         case .noDate: "No Date"
         case .all: "All Tasks"
-        case .inProgress: "In Progress"
+        case .incomplete: "Incomplete"
         case .deleted: "Recently Deleted"
         case .custom(let list): list.name
         }
@@ -25,14 +25,14 @@ enum TaskList: Hashable, Identifiable {
         return nil
     }
     var hasPreview: Bool { self == .today || self == .urgent }
-    var isCompact: Bool { self == .all || self == .inProgress || self == .completed || self == .deleted }
+    var isCompact: Bool { self == .all || self == .incomplete || self == .completed || self == .deleted }
 
     var id: Self { self }
     var color: Color {
         switch self {
         case .deleted: Color.gray
         case .custom(let list): list.cardColor.color
-        case .inProgress: Color(red: 0.30, green: 0.49, blue: 0.48)
+        case .incomplete: Color(red: 0.30, green: 0.49, blue: 0.48)
         case .all: Color(red: 0.37, green: 0.39, blue: 0.44)
         case .today: Color(red: 0.35, green: 0.56, blue: 0.72)
         case .urgent: Color(red: 0.73, green: 0.39, blue: 0.54)
@@ -48,7 +48,7 @@ enum TaskList: Hashable, Identifiable {
         case .deleted: "trash"
         case .custom(let list): list.cardIcon.rawValue
         case .all: "tray.full.fill"
-        case .inProgress: "circle.lefthalf.filled"
+        case .incomplete: "circle.lefthalf.filled"
         case .today: "sun.max.fill"
         case .urgent: "star.fill"
         case .completed: "checkmark"
@@ -361,7 +361,7 @@ struct ContentView: View {
                     newListCard
                 }
                 card(.all)
-                card(.inProgress)
+                card(.incomplete)
                 card(.completed)
                 card(.deleted)
             }
@@ -658,7 +658,7 @@ struct ContentView: View {
             if list == .completed { return task.completedAt != nil }
             guard isActive(task, includePending: includePending) else { return false }
             switch list {
-            case .all, .inProgress: return true
+            case .all, .incomplete: return true
             case .noDate: return task.dueDay == nil
             case .urgent: return task.isUrgent
             case .scheduled: return task.dueDay != nil
