@@ -550,7 +550,7 @@ struct ContentView: View {
                             TaskTitle(title: record.title)
                             TaskBadges(record: record)
                         }
-                        TaskListDetails(record: record, badgeTitle: listBadge.title(for: record))
+                        TaskListDetails(quickActionRecord: nil, badgeTitle: listBadge.title(for: record))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button("Restore") {
@@ -713,10 +713,13 @@ private struct CompletionRow: View {
 
     var body: some View {
         let completed = record.completedAt != nil
-        let badgeTitle = showsTaskListBadge ? listBadge.title(for: record) : nil
+        let details = TaskListDetails(
+            quickActionRecord: completed ? nil : record,
+            badgeTitle: showsTaskListBadge ? listBadge.title(for: record) : nil
+        )
         let overdue = !completed && (record.dueDay.map { $0 < Date.now.formatted(TaskRecord.dayFormat) } ?? false)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: record.link == nil && badgeTitle == nil ? .center : .top, spacing: 6) {
+            HStack(alignment: details.isEmpty ? .center : .top, spacing: 6) {
                 if let toggle {
                     Button {
                         do { try toggle(nil) } catch { errorMessage = error.localizedDescription }
@@ -742,9 +745,7 @@ private struct CompletionRow: View {
                             .foregroundStyle(completed ? .secondary : .primary)
                         }
                         .buttonStyle(.plain)
-                        if record.link != nil || badgeTitle != nil {
-                            TaskListDetails(record: record, badgeTitle: badgeTitle)
-                        }
+                        details
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: onEdit) {
@@ -795,13 +796,17 @@ private struct TaskTitle: View {
 }
 
 private struct TaskListDetails: View {
-    let record: TaskRecord
+    let quickActionRecord: TaskRecord?
     let badgeTitle: String?
 
+    var isEmpty: Bool { quickActionRecord?.link == nil && badgeTitle == nil }
+
     var body: some View {
-        if record.link != nil || badgeTitle != nil {
+        if !isEmpty {
             HStack(spacing: 8) {
-                if let url = record.link { TaskLinkButton(url: url) }
+                if let record = quickActionRecord {
+                    if let url = record.link { TaskLinkButton(url: url) }
+                }
                 if let badgeTitle {
                     ListBadge(title: badgeTitle)
                 }
