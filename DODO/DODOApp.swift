@@ -7,7 +7,10 @@ struct DODOApp: App {
         if let value = UserDefaults.standard.string(forKey: "listBadgeContent") {
             UserDefaults.standard.set(ListBadgeContent.migratedValue(value), forKey: "listBadgeContent")
         }
-        DateBadgePreferences.initializeFromSystem()
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "dateBadgeUsesSystem") == nil {
+            defaults.set(BackupPreferences(defaults: defaults).usesSystemDateFormat, forKey: "dateBadgeUsesSystem")
+        }
     }
 
     @State private var database = DatabaseSession(store: DatabaseStore())
@@ -15,7 +18,9 @@ struct DODOApp: App {
     var body: some Scene {
         WindowGroup {
             if let container = database.container {
-                ContentView().modelContainer(container)
+                ContentView()
+                    .modifier(SystemBadgeFormatObserver())
+                    .modelContainer(container)
             } else {
                 DatabaseRecoveryView(database: database)
             }

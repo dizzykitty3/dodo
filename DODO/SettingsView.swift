@@ -150,13 +150,19 @@ struct SettingsView: View {
             Section("Date Badges") {
                 Toggle("Show Date Badges", isOn: dateBadge.$isVisible)
                 if dateBadge.isVisible {
-                    Toggle("Use Abbreviated Month Names", isOn: dateBadge.$abbreviatesMonth)
-                    if !dateBadge.abbreviatesMonth {
-                        Picker("Date Order", selection: dateBadge.$order) {
-                            ForEach(DateBadgeOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }
-                        Picker("Separator", selection: dateBadge.$separator) {
-                            ForEach(DateBadgeSeparator.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker("Date Format", selection: dateBadge.$usesSystem) {
+                        Text("System").tag(true)
+                        Text("Custom").tag(false)
+                    }
+                    if !dateBadge.usesSystem {
+                        Toggle("Use Abbreviated Month Names", isOn: dateBadge.$abbreviatesMonth)
+                        if !dateBadge.abbreviatesMonth {
+                            Picker("Date Order", selection: dateBadge.$order) {
+                                ForEach(DateBadgeOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            }
+                            Picker("Separator", selection: dateBadge.$separator) {
+                                ForEach(DateBadgeSeparator.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            }
                         }
                     }
                     Toggle("Show Current Year", isOn: dateBadge.$showsCurrentYear)
@@ -174,7 +180,7 @@ struct SettingsView: View {
     }
 
     private var previewIdentity: String {
-        "\(listBadge.isVisible)|\(dateBadge.isVisible)|\(listBadge.content.rawValue)|\(listBadge.separator.rawValue)|\(dateBadge.order.rawValue)|\(dateBadge.separator.rawValue)|\(dateBadge.abbreviatesMonth)|\(dateBadge.showsCurrentYear)"
+        "\(listBadge.isVisible)|\(dateBadge.isVisible)|\(listBadge.content.rawValue)|\(listBadge.separator.rawValue)|\(dateBadge.usesSystem)|\(dateBadge.order.rawValue)|\(dateBadge.separator.rawValue)|\(dateBadge.abbreviatesMonth)|\(dateBadge.showsCurrentYear)"
     }
 
     private var badgePreview: some View {

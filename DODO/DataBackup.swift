@@ -26,6 +26,7 @@ struct BackupPreferences: Codable {
     var trashRetention: Int
     var listBadgeContent: String
     var listBadgeSeparator: String
+    var dateBadgeUsesSystem: Bool?
     var dateBadgeAbbreviatesMonth: Bool
     var dateBadgeOrder: String
     var dateBadgeSeparator: String
@@ -34,6 +35,14 @@ struct BackupPreferences: Codable {
     var dateBadgeInitialPattern: String?
     var dateBadgeInitialOrder: String?
     var dateBadgeInitialSeparator: String?
+
+    var usesSystemDateFormat: Bool {
+        if let dateBadgeUsesSystem { return dateBadgeUsesSystem }
+        // Older preferences only stored the original format and the user's changes.
+        if dateBadgeAbbreviatesMonth { return false }
+        guard dateBadgeInitialized else { return true }
+        return dateBadgeOrder == dateBadgeInitialOrder && dateBadgeSeparator == dateBadgeInitialSeparator
+    }
 
     init(defaults: UserDefaults) {
         func value<T>(_ key: String, _ fallback: T) -> T { defaults.object(forKey: key) as? T ?? fallback }
@@ -53,6 +62,7 @@ struct BackupPreferences: Codable {
         trashRetention = value("trashRetention", 7)
         listBadgeContent = ListBadgeContent.migratedValue(value("listBadgeContent", ListBadgeContent.list.rawValue))
         listBadgeSeparator = value("listBadgeSeparator", ListBadgeSeparator.space.rawValue)
+        dateBadgeUsesSystem = defaults.object(forKey: "dateBadgeUsesSystem") as? Bool
         dateBadgeAbbreviatesMonth = value("dateBadgeAbbreviatesMonth", false)
         dateBadgeOrder = value("dateBadgeOrder", DateBadgeOrder.yearFirst.rawValue)
         dateBadgeSeparator = value("dateBadgeSeparator", DateBadgeSeparator.dash.rawValue)
@@ -92,6 +102,7 @@ struct BackupPreferences: Codable {
             "sortScheduledByDate": sortScheduledByDate, "sortCompletedByDate": sortCompletedByDate,
             "completedCleanupInterval": completedCleanupInterval, "trashRetention": trashRetention,
             "listBadgeContent": listBadgeContent, "listBadgeSeparator": listBadgeSeparator,
+            "dateBadgeUsesSystem": usesSystemDateFormat,
             "dateBadgeAbbreviatesMonth": dateBadgeAbbreviatesMonth, "dateBadgeOrder": dateBadgeOrder,
             "dateBadgeSeparator": dateBadgeSeparator, "dateBadgeShowsCurrentYear": dateBadgeShowsCurrentYear,
             "dateBadgeInitialized": dateBadgeInitialized, "dateBadgeInitialPattern": dateBadgeInitialPattern,
