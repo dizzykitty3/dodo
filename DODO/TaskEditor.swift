@@ -36,7 +36,7 @@ struct TaskEditor: View {
     @State private var confirmingDelete = false
     @State private var errorMessage: String?
 
-    init(task: TaskRecord? = nil, presetToday: Bool? = nil, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
+    init(task: TaskRecord? = nil, duplicate: Bool = false, presetToday: Bool? = nil, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
         self.presetTagID = presetTagID
         _tagID = State(initialValue: task?.tagID ?? presetTagID)
         self.presetList = presetList
@@ -45,7 +45,7 @@ struct TaskEditor: View {
         self.onDelete = onDelete
         self.onCreate = onCreate
         self.onClose = onClose
-        self.task = task
+        self.task = duplicate ? nil : task
         _detailsExpanded = State(initialValue: task != nil)
         let date = task?.dueDay.flatMap { try? TaskRecord.dayFormat.parseStrategy.parse($0) } ?? .now
         let rule = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
@@ -62,7 +62,8 @@ struct TaskEditor: View {
         _intervalText = State(initialValue: String(task?.repeatInterval ?? 1))
         _selectedWeekdays = State(initialValue: Set(task?.repeatWeekdays ?? []))
         _urgent = State(initialValue: task?.isUrgent ?? presetUrgent)
-        _subtasks = State(initialValue: task?.displayedSubtasks ?? [])
+        let children = task?.displayedSubtasks ?? []
+        _subtasks = State(initialValue: duplicate ? children.map { Subtask(title: $0.title) } : children)
     }
 
     var body: some View {
@@ -260,24 +261,17 @@ struct TaskEditor: View {
     private func save() {
         guard canSave, !didSave else { return }
         let record = task ?? TaskRecord(title: cleanTitle)
-        let preserveAnchor = task != nil && record.repeatRule == rule.rawValue && hasDate
+        let preserveAnchor = task != nil && record.repeatRule == rule.rawValue
+            && hasDate && initialHasDate
             && Calendar.current.isDate(date, inSameDayAs: initialDate)
         if task == nil { context.insert(record) }
         record.link = webURL
         record.title = cleanTitle
-        record.dueDay = hasDate ? date.formatted(TaskRecord.dayFormat) : nil
         record.repeatRule = rule.rawValue
         record.repeatIntervalUnit = rule == .custom ? intervalUnit?.rawValue : nil
         record.repeatInterval = record.repeatIntervalUnit == nil ? nil : interval
         record.repeatWeekdays = rule == .custom && intervalUnit == nil ? selectedWeekdays.sorted() : []
-        if rule == .monthly || rule == .yearly || (rule == .custom && (intervalUnit == .months || intervalUnit == .years)) {
-            // Preserve a month-end anchor on title-only edits, but changing the date resets it.
-            record.repeatDay = preserveAnchor
-                ? CompletedTaskCleanup.recurrenceDay(for: record, scheduled: date)
-                : (hasDate ? Calendar(identifier: .gregorian).component(.day, from: date) : nil)
-        } else {
-            record.repeatDay = nil
-        }
+        record.setDueDate(hasDate ? date : nil, preserveAnchor: preserveAnchor)
         record.list = list
         record.tagID = list?.tags.first { $0.id == tagID }?.id
         record.isUrgent = urgent

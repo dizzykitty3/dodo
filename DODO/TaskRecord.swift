@@ -131,3 +131,29 @@ final class TaskGroup {
 // Legacy storage type names remain stable; application code uses list/tag terminology.
 typealias TaskListRecord = TaskGroup
 typealias TaskTag = TaskListSection
+
+@MainActor
+extension TaskRecord {
+    func setDueDate(_ date: Date?, preserveAnchor: Bool = true) {
+        let day = date?.formatted(Self.dayFormat)
+        let unchanged = day == dueDay
+        dueDay = day
+        let rule = RepeatRule(rawValue: repeatRule)
+        let unit = repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:))
+        guard let date, rule == .monthly || rule == .yearly ||
+                (rule == .custom && (unit == .months || unit == .years)) else {
+            repeatDay = nil
+            return
+        }
+        // A clamped month-end anchor only survives edits to the same occurrence.
+        repeatDay = preserveAnchor && unchanged
+            ? CompletedTaskCleanup.recurrenceDay(for: self, scheduled: date)
+            : Calendar(identifier: .gregorian).component(.day, from: date)
+    }
+
+    func move(to destination: TaskListRecord?) {
+        guard list != destination else { return }
+        list = destination
+        tagID = nil
+    }
+}

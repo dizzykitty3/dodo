@@ -189,3 +189,38 @@ import Testing
         #expect(next.dueDay == expected)
     }
 }
+
+@MainActor
+@Test func quickReschedulingPreservesOnlyUnchangedMonthEndAnchors() throws {
+    let task = TaskRecord(title: "Review")
+    task.repeatRule = RepeatRule.monthly.rawValue
+    task.dueDay = "2026-02-28"
+    task.repeatDay = 31
+    task.setDueDate(try TaskRecord.dayFormat.parseStrategy.parse("2026-02-28"))
+    #expect(task.repeatDay == 31)
+    task.setDueDate(try TaskRecord.dayFormat.parseStrategy.parse("2026-03-12"))
+    #expect(task.dueDay == "2026-03-12")
+    #expect(task.repeatDay == 12)
+    task.setDueDate(nil)
+    #expect(task.dueDay == nil)
+    #expect(task.repeatDay == nil)
+    #expect(task.repeatRule == RepeatRule.monthly.rawValue)
+}
+
+@MainActor
+@Test func movingTaskClearsOnlyThePreviousListsTag() {
+    let task = TaskRecord(title: "Review")
+    let original = TaskListRecord(name: "Work")
+    let destination = TaskListRecord(name: "Personal")
+    let tag = TaskTag(name: "Planning")
+    original.tags = [tag]
+    task.list = original
+    task.tagID = tag.id
+    task.move(to: original)
+    #expect(task.tagID == tag.id)
+    task.move(to: destination)
+    #expect(task.list == destination)
+    #expect(task.tagID == nil)
+    task.move(to: nil)
+    #expect(task.list == nil)
+}

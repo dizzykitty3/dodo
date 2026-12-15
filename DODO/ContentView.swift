@@ -581,6 +581,7 @@ struct ContentView: View {
                     else { editingTask = record }
                 },
                               toggle: showsCheckbox ? { child in try toggleCompletion(record, child: child) } : nil)
+                .modifier(TaskQuickActions(record: record, lists: lists, onDuplicate: { showToast("Task duplicated") }))
             }
         }
     }
