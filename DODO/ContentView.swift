@@ -189,9 +189,15 @@ struct ContentView: View {
                     if let draft = composeDraft {
                         TaskEditor(presetToday: draft.presetToday,
                                    presetUrgent: draft.source == .urgent,
-                                   presetList: draft.source?.list, presetTagID: draft.tagID,
+                                   presetList: draft.list, presetTagID: draft.tagID,
                                    onCreate: { showToast("Task saved") },
+                                   onAddAnother: { list, tagID in
+                                       composeHasChanges = false
+                                       composeDraft = ComposeDraft(source: draft.source, list: list, tagID: tagID,
+                                                                   returnPage: draft.returnPage)
+                                   },
                                    onClose: { selectPage(.tab(draft.returnPage)) })
+                            .id(draft.id)
                     }
                 }
                 .onPreferenceChange(UnsavedChangesKey.self) { changed in
@@ -290,7 +296,9 @@ struct ContentView: View {
     }
 
     private struct ComposeDraft {
+        let id = UUID()
         let source: TaskList?
+        let list: TaskListRecord?
         let tagID: UUID?
         let returnPage: MainPage
 
@@ -316,7 +324,7 @@ struct ContentView: View {
     }
 
     private func openComposer(from source: TaskList?, tagID: UUID? = nil) {
-        composeDraft = ComposeDraft(source: source, tagID: tagID, returnPage: mainPage)
+        composeDraft = ComposeDraft(source: source, list: source?.list, tagID: tagID, returnPage: mainPage)
         mainPage = .compose
     }
 

@@ -52,6 +52,29 @@ final class DODOUITests: XCTestCase {
     }
 
     @MainActor
+    func testSaveAndAddAnotherStartsFreshAndReturnFinishes() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-in-memory"]
+        app.launch()
+        app.buttons["New Task"].tap()
+        let title = app.textViews["Title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.typeText("First errand")
+        let another = app.buttons["Save & Add Another"]
+        another.tap()
+        XCTAssertTrue(another.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        app.typeText("Second errand\n")
+        XCTAssertTrue(app.navigationBars["New Task"].waitForNonExistence(timeout: 5))
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "All Tasks")).firstMatch.tap()
+        for name in ["First errand", "Second errand"] {
+            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts.matching(identifier: name).count, 1)
+        }
+    }
+
+    @MainActor
     func testReturnSavesWrappedTaskTitleOnCreateAndEdit() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-test-in-memory"]

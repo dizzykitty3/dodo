@@ -15,6 +15,7 @@ struct TaskEditor: View {
     @State private var initialHasDate: Bool
     let onDelete: () -> Void
     let onCreate: () -> Void
+    let onAddAnother: ((TaskListRecord?, UUID?) -> Void)?
     let onClose: (() -> Void)?
 
     @State private var linkText: String
@@ -36,7 +37,11 @@ struct TaskEditor: View {
     @State private var confirmingDelete = false
     @State private var errorMessage: String?
 
-    init(task: TaskRecord? = nil, duplicate: Bool = false, presetToday: Bool? = nil, presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil, onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {}, onClose: (() -> Void)? = nil) {
+    init(task: TaskRecord? = nil, duplicate: Bool = false, presetToday: Bool? = nil,
+         presetUrgent: Bool = false, presetList: TaskListRecord? = nil, presetTagID: UUID? = nil,
+         onDelete: @escaping () -> Void = {}, onCreate: @escaping () -> Void = {},
+         onAddAnother: ((TaskListRecord?, UUID?) -> Void)? = nil, onClose: (() -> Void)? = nil) {
+        self.onAddAnother = onAddAnother
         self.presetTagID = presetTagID
         _tagID = State(initialValue: task?.tagID ?? presetTagID)
         self.presetList = presetList
@@ -69,7 +74,7 @@ struct TaskEditor: View {
     var body: some View {
         Form {
             Section("Task") {
-                TaskTitleInput(text: $title, focusOnAppearance: task == nil, blurRequest: titleBlurRequest, focusRequest: titleFocusRequest, submit: save)
+                TaskTitleInput(text: $title, focusOnAppearance: task == nil, blurRequest: titleBlurRequest, focusRequest: titleFocusRequest, submit: { save() })
                     .contentShape(Rectangle())
                     .simultaneousGesture(TapGesture().onEnded { titleFocusRequest += 1 })
                     .overlay(alignment: .topLeading) {
@@ -99,6 +104,12 @@ struct TaskEditor: View {
                     }
                     Toggle("Urgent", isOn: $urgent)
                 }
+            }
+            if onAddAnother != nil && !cleanTitle.isEmpty {
+                Button("Save & Add Another", systemImage: "plus.circle") {
+                    save(addAnother: true)
+                }
+                .disabled(!canSave)
             }
             if !detailsExpanded {
                 Button("Show More") {
@@ -258,7 +269,7 @@ struct TaskEditor: View {
         !cleanTitle.isEmpty && !invalidLink && (rule != .custom || (intervalUnit == nil ? !selectedWeekdays.isEmpty : interval != nil))
     }
 
-    private func save() {
+    private func save(addAnother: Bool = false) {
         guard canSave, !didSave else { return }
         let record = task ?? TaskRecord(title: cleanTitle)
         let preserveAnchor = task != nil && record.repeatRule == rule.rawValue
@@ -287,14 +298,19 @@ struct TaskEditor: View {
             errorMessage = error.localizedDescription
             return
         }
-        commit { if task == nil { onCreate() } }
+        commit(closeAfterSave: !addAnother) {
+            if task == nil { onCreate() }
+            if addAnother { onAddAnother?(record.list, record.tagID) }
+        }
     }
 
-    private func commit(afterSave: () -> Void) {
+    private func commit(closeAfterSave: Bool = true, afterSave: () -> Void) {
         do {
             try context.save()
+            didSave = true
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             afterSave()
+            guard closeAfterSave else { return }
             if let onClose { onClose() } else { dismiss() }
         } catch {
             context.rollback()
