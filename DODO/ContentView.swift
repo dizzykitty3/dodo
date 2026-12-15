@@ -30,11 +30,15 @@ struct ContentView: View {
 
     private var cleanupSchedule: CleanupSchedule {
         let policy = CleanupPolicy(clear: cleanupInterval, delete: trashRetention)
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))
-        let deadlines = tasks.compactMap { policy.deadline(for: $0) }
-            + tasks.compactMap { CompletedTaskCleanup.rolloverDeadline(for: $0) }
-            + [midnight].compactMap { $0 }
-        let deadline = scenePhase == .active ? deadlines.min() : nil
+        guard scenePhase == .active else {
+            return CleanupSchedule(policy: policy, deadline: nil, revision: clockRevision)
+        }
+        var deadline = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))
+        for task in tasks {
+            // Only active tasks roll over, while cleanup applies to completed or deleted tasks.
+            guard let candidate = policy.deadline(for: task) ?? CompletedTaskCleanup.rolloverDeadline(for: task) else { continue }
+            if candidate < (deadline ?? .distantFuture) { deadline = candidate }
+        }
         return CleanupSchedule(policy: policy, deadline: deadline, revision: clockRevision)
     }
 
@@ -69,6 +73,7 @@ struct ContentView: View {
 
     var body: some View {
         let filter = taskFilter
+        let schedule = cleanupSchedule
         TabView(selection: tabSelection) {
             Tab("Tasks", systemImage: "checklist", value: MainPage.tasks) {
                 NavigationStack(path: $path) {
@@ -162,8 +167,7 @@ struct ContentView: View {
         .alert("Couldn’t save changes", isPresented: Binding(get: { storageError != nil }, set: { if !$0 { storageError = nil } })) {
             Button("OK") { storageError = nil }
         } message: { Text(storageError ?? "") }
-        .task(id: cleanupSchedule) {
-            let schedule = cleanupSchedule
+        .task(id: schedule) {
             guard let deadline = schedule.deadline else { return }
             do {
                 if deadline > .now { try await Task.sleep(for: .seconds(deadline.timeIntervalSinceNow)) }

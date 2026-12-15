@@ -48,3 +48,34 @@ import Testing
     filter.pendingRemoval.removeAll()
     #expect(filter.items(.today, includePending: true).isEmpty)
 }
+
+@MainActor
+@Test func homeCardsMatchListCountsAndOrderedPreviews() throws {
+    let now = try TaskRecord.dayFormat.parseStrategy.parse("2026-12-15")
+    let lists = [TaskListRecord(name: "Work"), TaskListRecord(name: "Home"), TaskListRecord(name: "Empty")]
+    let cards = TaskList.builtIns + lists.map(TaskList.custom)
+    let dates: [String?] = ["2026-12-15", "2026-12-13", nil, "2026-12-16", "2026-12-12"]
+    let tasks = (0..<50).map { i in
+        let record = TaskRecord(title: "Task \(i)")
+        record.dueDay = dates[i % dates.count]
+        record.isUrgent = i.isMultiple(of: 2)
+        if i % 3 != 2 { record.list = lists[i % 3] }
+        if i.isMultiple(of: 7) { record.completedAt = now }
+        if i.isMultiple(of: 11) { record.deletedAt = now }
+        return record
+    }
+    for todayFirst in [true, false] {
+        let rules = TodayRules(overdueDays: 2, todayFirst: todayFirst)
+        let filter = TaskFilter(tasks: tasks, todayRules: rules, now: now)
+        for (todayLimit, urgentLimit) in [(0, 1), (2, 0), (5, -1), (-1, 3)] {
+            let summary = HomeSummary(filter: filter, todayLimit: todayLimit, urgentLimit: urgentLimit)
+            for card in cards {
+                let expected = filter.items(card)
+                let limit = card == .today ? todayLimit : urgentLimit
+                let preview = card.hasPreview ? Array(expected.prefix(limit == -1 ? expected.count : limit)) : []
+                #expect(summary[card].count == expected.count)
+                #expect(summary[card].preview == preview)
+            }
+        }
+    }
+}

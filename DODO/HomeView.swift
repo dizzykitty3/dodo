@@ -10,21 +10,22 @@ struct HomeView: View {
     @AppStorage("hideYearProgress") private var hideYearProgress = false
 
     var body: some View {
+        let summary = HomeSummary(filter: filter, todayLimit: todayPreviewLimit, urgentLimit: urgentPreviewLimit)
         ScrollView {
             VStack(spacing: 12) {
                 if !hideYearProgress { YearProgressCard() }
-                card(.urgent)
-                card(.today)
+                card(summary, .urgent)
+                card(summary, .today)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    card(.scheduled)
-                    card(.noDate)
-                    ForEach(lists) { card(.custom($0)) }
+                    card(summary, .scheduled)
+                    card(summary, .noDate)
+                    ForEach(lists) { card(summary, .custom($0)) }
                     newListCard
                 }
-                card(.all)
-                card(.incomplete)
-                card(.completed)
-                card(.deleted)
+                card(summary, .all)
+                card(summary, .incomplete)
+                card(summary, .completed)
+                card(summary, .deleted)
             }
             .padding(.vertical, 6)
             .padding(.horizontal, 20)
@@ -51,11 +52,10 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
-    private func card(_ list: TaskList) -> some View {
-        let entries = filter.items(list)
-        let limit = list == .urgent ? urgentPreviewLimit : todayPreviewLimit
+    private func card(_ summary: HomeSummary, _ list: TaskList) -> some View {
+        let data = summary[list]
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let visible = !list.isCompact || !entries.isEmpty
+        let visible = !list.isCompact || data.count > 0
         return Group {
             if visible {
                 NavigationLink(value: list) {
@@ -65,10 +65,10 @@ struct HomeView: View {
                             if list.hasPreview { Text(list.title).font(.title2.bold()) }
                             if list.isCompact { Text(list.title).font(.headline) }
                             Spacer(minLength: 2)
-                            Text("\(entries.count)").font(.title.bold()).monospacedDigit()
+                            Text("\(data.count)").font(.title.bold()).monospacedDigit()
                         }
                         if list.hasPreview {
-                            ForEach(entries.prefix(limit == -1 ? entries.count : max(0, limit))) { task in
+                            ForEach(data.preview) { task in
                                 Divider().overlay(.white.opacity(0.25))
                                 HStack(spacing: 10) {
                                     Image(systemName: "circle").foregroundStyle(.white.opacity(0.7))

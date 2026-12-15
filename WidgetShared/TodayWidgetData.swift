@@ -47,18 +47,34 @@ nonisolated struct TodayRules: Equatable {
         }
     }
 
-    func sections<Item>(_ items: [Item], at date: Date, dueDay: KeyPath<Item, String?>) -> Sections<Item> {
+    struct Window {
+        enum Group { case today, overdue }
+        let today: String
+        let cutoff: String?
+
+        func group(for day: String) -> Group? {
+            if day == today { return .today }
+            if day < today, cutoff.map({ day >= $0 }) ?? true { return .overdue }
+            return nil
+        }
+    }
+
+    func window(at date: Date) -> Window {
         let today = TodayWidgetData.dayKey(for: date)
         let cutoff = overdueDays.flatMap {
             Calendar.autoupdatingCurrent.date(byAdding: .day, value: -min(3650, max(1, $0)), to: date)
         }.map(TodayWidgetData.dayKey(for:))
+        return Window(today: today, cutoff: cutoff)
+    }
+
+    func sections<Item>(_ items: [Item], at date: Date, dueDay: KeyPath<Item, String?>) -> Sections<Item> {
+        let window = window(at: date)
         var result = Sections<Item>(todayFirst: todayFirst)
         for item in items {
-            guard let day = item[keyPath: dueDay] else { continue }
-            if day == today {
-                result.today.append(item)
-            } else if day < today, cutoff.map({ day >= $0 }) ?? true {
-                result.overdue.append(item)
+            guard let day = item[keyPath: dueDay], let group = window.group(for: day) else { continue }
+            switch group {
+            case .today: result.today.append(item)
+            case .overdue: result.overdue.append(item)
             }
         }
         return result
