@@ -82,7 +82,8 @@ struct SettingsView: View {
     private var interfaceSettings: some View {
         Form {
             Section {
-                NavigationLink("Home Screen") { homeSettings }
+                NavigationLink("Year Progress") { yearProgressSettings }
+                NavigationLink("Urgent") { urgentSettings }
                 NavigationLink("Today") { todaySettings }
             }
             Section {
@@ -93,14 +94,19 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var homeSettings: some View {
+    private var yearProgressSettings: some View {
         Form {
-            Section("Year Progress") {
-                Toggle("Hide Year Progress", isOn: $hideYearProgress)
-            }
+            Toggle("Hide Year Progress", isOn: $hideYearProgress)
+        }
+        .navigationTitle("Year Progress")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var urgentSettings: some View {
+        Form {
             Section("Urgent Card") { previewLimitPicker($urgentPreviewLimit) }
         }
-        .navigationTitle("Home Screen")
+        .navigationTitle("Urgent")
         .navigationBarTitleDisplayMode(.inline)
     }
 
