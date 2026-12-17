@@ -15,10 +15,7 @@ private func backupStore() throws -> ModelContainer {
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(2, forKey: "todayPreviewLimit")
-    defaults.set("dd/MM/yyyy", forKey: "dateBadgeInitialPattern")
-    defaults.set(true, forKey: "dateBadgeInitialized")
-    defaults.set("Day, Month, Year", forKey: "dateBadgeInitialOrder")
-    defaults.set("/", forKey: "dateBadgeInitialSeparator")
+    defaults.set(false, forKey: "dateBadgeUsesSystem")
     let source = try backupStore()
     let list = TaskListRecord(name: "Work", position: 3)
     list.colorName = "Teal"
@@ -57,6 +54,7 @@ private func backupStore() throws -> ModelContainer {
     destination.mainContext.insert(TaskListRecord(name: "Local list"))
     destination.mainContext.insert(CompletionArchive(count: 99))
     defaults.set(5, forKey: "todayPreviewLimit")
+    defaults.set(true, forKey: "dateBadgeUsesSystem")
     defaults.set(true, forKey: "dateBadgeAbbreviatesMonth")
     try BackupStore.apply(backup, mode: .replace, context: destination.mainContext, defaults: defaults)
     let tasks = try destination.mainContext.fetch(FetchDescriptor<TaskRecord>())
@@ -75,7 +73,7 @@ private func backupStore() throws -> ModelContainer {
     #expect(try destination.mainContext.fetch(FetchDescriptor<CompletionArchive>()).map(\.count) == [8])
     #expect(defaults.integer(forKey: "todayPreviewLimit") == 2)
     #expect(!defaults.bool(forKey: "dateBadgeAbbreviatesMonth"))
-    #expect(defaults.string(forKey: "dateBadgeInitialPattern") == "dd/MM/yyyy")
+    #expect(!defaults.bool(forKey: "dateBadgeUsesSystem"))
 }
 
 @MainActor

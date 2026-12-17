@@ -23,23 +23,22 @@ import Testing
 }
 
 @MainActor
-@Test func dateBadgeModeRespectsOldCustomizationsAndExplicitOverrides() throws {
+@Test func dateBadgesDefaultToSystemUnlessExplicitlyCustomized() throws {
     let suite = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(true, forKey: "dateBadgeAbbreviatesMonth")
     var preferences = BackupPreferences(defaults: defaults)
-    #expect(preferences.usesSystemDateFormat)
-    preferences.dateBadgeInitialized = true
-    preferences.dateBadgeInitialOrder = preferences.dateBadgeOrder
-    preferences.dateBadgeInitialSeparator = preferences.dateBadgeSeparator
-    #expect(preferences.usesSystemDateFormat)
-    preferences.dateBadgeSeparator = "/"
-    #expect(!preferences.usesSystemDateFormat)
-    preferences.dateBadgeUsesSystem = true
-    preferences.apply(to: defaults)
-    #expect(BackupPreferences(defaults: defaults).usesSystemDateFormat)
-    #expect(BackupPreferences(defaults: defaults).dateBadgeSeparator == "/")
+    #expect(preferences.dateBadgeUsesSystem == true)
+    #expect(defaults.object(forKey: "dateBadgeUsesSystem") == nil)
+
     preferences.dateBadgeUsesSystem = false
     preferences.apply(to: defaults)
-    #expect(!BackupPreferences(defaults: defaults).usesSystemDateFormat)
+    #expect(BackupPreferences(defaults: defaults).dateBadgeUsesSystem == false)
+
+    preferences.dateBadgeUsesSystem = nil
+    let legacy = try JSONDecoder().decode(BackupPreferences.self, from: JSONEncoder().encode(preferences))
+    legacy.apply(to: defaults)
+    #expect(defaults.bool(forKey: "dateBadgeUsesSystem"))
+    #expect(defaults.bool(forKey: "dateBadgeAbbreviatesMonth"))
 }

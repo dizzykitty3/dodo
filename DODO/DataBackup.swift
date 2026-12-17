@@ -29,18 +29,6 @@ struct BackupPreferences: Codable {
     var dateBadgeOrder: String
     var dateBadgeSeparator: String
     var dateBadgeShowsCurrentYear: Bool
-    var dateBadgeInitialized: Bool
-    var dateBadgeInitialPattern: String?
-    var dateBadgeInitialOrder: String?
-    var dateBadgeInitialSeparator: String?
-
-    var usesSystemDateFormat: Bool {
-        if let dateBadgeUsesSystem { return dateBadgeUsesSystem }
-        // Older preferences only stored the original format and the user's changes.
-        if dateBadgeAbbreviatesMonth { return false }
-        guard dateBadgeInitialized else { return true }
-        return dateBadgeOrder == dateBadgeInitialOrder && dateBadgeSeparator == dateBadgeInitialSeparator
-    }
 
     init(defaults: UserDefaults) {
         func value<T>(_ key: String, _ fallback: T) -> T { defaults.object(forKey: key) as? T ?? fallback }
@@ -58,15 +46,11 @@ struct BackupPreferences: Codable {
         trashRetention = value("trashRetention", 7)
         listBadgeContent = ListBadgeContent.migratedValue(value("listBadgeContent", ListBadgeContent.list.rawValue))
         listBadgeSeparator = value("listBadgeSeparator", ListBadgeSeparator.space.rawValue)
-        dateBadgeUsesSystem = defaults.object(forKey: "dateBadgeUsesSystem") as? Bool
+        dateBadgeUsesSystem = (defaults.object(forKey: "dateBadgeUsesSystem") as? Bool) ?? true
         dateBadgeAbbreviatesMonth = value("dateBadgeAbbreviatesMonth", false)
         dateBadgeOrder = value("dateBadgeOrder", DateBadgeOrder.yearFirst.rawValue)
         dateBadgeSeparator = value("dateBadgeSeparator", DateBadgeSeparator.dash.rawValue)
         dateBadgeShowsCurrentYear = value("dateBadgeShowsCurrentYear", false)
-        dateBadgeInitialized = value("dateBadgeInitialized", false)
-        dateBadgeInitialPattern = defaults.string(forKey: "dateBadgeInitialPattern")
-        dateBadgeInitialOrder = defaults.string(forKey: "dateBadgeInitialOrder")
-        dateBadgeInitialSeparator = defaults.string(forKey: "dateBadgeInitialSeparator")
     }
 
     func validate() throws {
@@ -76,9 +60,7 @@ struct BackupPreferences: Codable {
               ListBadgeContent(rawValue: listBadgeContent) != nil,
               ListBadgeSeparator(rawValue: listBadgeSeparator) != nil,
               DateBadgeOrder(rawValue: dateBadgeOrder) != nil,
-              DateBadgeSeparator(rawValue: dateBadgeSeparator) != nil,
-              dateBadgeInitialOrder.map({ DateBadgeOrder(rawValue: $0) != nil }) ?? true,
-              dateBadgeInitialSeparator.map({ DateBadgeSeparator(rawValue: $0) != nil }) ?? true else {
+              DateBadgeSeparator(rawValue: dateBadgeSeparator) != nil else {
             throw BackupError.invalid("The file contains invalid settings.")
         }
     }
@@ -97,11 +79,9 @@ struct BackupPreferences: Codable {
             "todayPreviewLimit": todayPreviewLimit, "urgentPreviewLimit": urgentPreviewLimit,
             "completedCleanupInterval": completedCleanupInterval, "trashRetention": trashRetention,
             "listBadgeContent": listBadgeContent, "listBadgeSeparator": listBadgeSeparator,
-            "dateBadgeUsesSystem": usesSystemDateFormat,
+            "dateBadgeUsesSystem": dateBadgeUsesSystem ?? true,
             "dateBadgeAbbreviatesMonth": dateBadgeAbbreviatesMonth, "dateBadgeOrder": dateBadgeOrder,
             "dateBadgeSeparator": dateBadgeSeparator, "dateBadgeShowsCurrentYear": dateBadgeShowsCurrentYear,
-            "dateBadgeInitialized": dateBadgeInitialized, "dateBadgeInitialPattern": dateBadgeInitialPattern,
-            "dateBadgeInitialOrder": dateBadgeInitialOrder, "dateBadgeInitialSeparator": dateBadgeInitialSeparator
         ]
         for (key, value) in values {
             if let value { defaults.set(value, forKey: key) }

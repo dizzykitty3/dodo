@@ -10,9 +10,6 @@ struct DODOApp: App {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "sortScheduledByDate")
         defaults.removeObject(forKey: "sortCompletedByDate")
-        if defaults.object(forKey: "dateBadgeUsesSystem") == nil {
-            defaults.set(BackupPreferences(defaults: defaults).usesSystemDateFormat, forKey: "dateBadgeUsesSystem")
-        }
     }
 
     @State private var database = DatabaseSession(store: DatabaseStore())
