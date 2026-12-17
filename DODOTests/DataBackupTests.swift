@@ -46,7 +46,7 @@ private func backupStore() throws -> ModelContainer {
     let data = try BackupStore.snapshot(context: source.mainContext, defaults: defaults).encoded()
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     #expect(json["format"] as? String == "dodo")
-    #expect(json["schemaVersion"] as? String == "v2")
+    #expect(json["schemaVersion"] as? String == "v4")
     let backup = try DODOBackup.decode(data)
 
     let destination = try backupStore()
@@ -190,7 +190,45 @@ private func backupStore() throws -> ModelContainer {
     preferences["listBadgeContent"] = "List + Group"
     json["preferences"] = preferences
     let decoded = try DODOBackup.decode(JSONSerialization.data(withJSONObject: json))
-    #expect(decoded.schemaVersion == "v2")
+    #expect(decoded.schemaVersion == "v4")
     #expect(decoded.tasks[0].tagID == tag.id && decoded.lists[0].tags[0].id == tag.id)
     #expect(decoded.preferences.listBadgeContent == ListBadgeContent.both.rawValue)
+}
+
+@MainActor
+@Test(arguments: ["v2", "v3"])
+func legacyBackupsRestoreAndReexportAsV4(version: String) throws {
+    let source = try backupStore()
+    let task = TaskRecord(title: "Review")
+    if version == "v3" {
+        task.repeatRule = RepeatRule.custom.rawValue
+        task.repeatIntervalUnit = RepeatIntervalUnit.months.rawValue
+        task.repeatInterval = 2
+    }
+    source.mainContext.insert(task)
+    let data = try BackupStore.snapshot(context: source.mainContext).encoded()
+    var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    json["schemaVersion"] = version
+    var preferences = try #require(json["preferences"] as? [String: Any])
+    preferences.removeValue(forKey: "dateBadgeUsesSystem")
+    preferences["sortScheduledByDate"] = false
+    preferences["dateBadgeInitialized"] = true
+    json["preferences"] = preferences
+    let backup = try DODOBackup.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(backup.preferences.dateBadgeUsesSystem == true)
+    let destination = try backupStore()
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    try BackupStore.apply(backup, mode: .replace, context: destination.mainContext, defaults: defaults)
+    let restored = try #require(destination.mainContext.fetch(FetchDescriptor<TaskRecord>()).first)
+    #expect(restored.title == task.title && restored.repeatInterval == task.repeatInterval)
+    let exported = try #require(JSONSerialization.jsonObject(with: backup.encoded()) as? [String: Any])
+    #expect(exported["schemaVersion"] as? String == "v4")
+    let settings = try #require(exported["preferences"] as? [String: Any])
+    #expect(settings["sortScheduledByDate"] == nil && settings["dateBadgeInitialized"] == nil)
+    if version == "v3" {
+        json["schemaVersion"] = "v2"
+        #expect(throws: BackupError.self) { try DODOBackup.decode(JSONSerialization.data(withJSONObject: json)) }
+    }
 }

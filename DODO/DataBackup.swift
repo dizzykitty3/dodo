@@ -137,7 +137,9 @@ struct BackupTask: Codable {
 
 struct DODOBackup: Codable {
     var format = "dodo"
-    var schemaVersion = "v2"
+    static let currentVersion = "v4"
+    private static let supportedVersions = ["v2", "v3", currentVersion]
+    private(set) var schemaVersion = DODOBackup.currentVersion
     var exportedAt = Date.now
     var preferences: BackupPreferences
     var archivedCompletedCount: Int
@@ -152,13 +154,14 @@ struct DODOBackup: Codable {
         do { header = try decoder.decode(Header.self, from: data) }
         catch { throw BackupError.invalid("Choose a DODO JSON data file.") }
         guard header.format == "dodo" else { throw BackupError.invalid("This is not a DODO data file.") }
-        guard ["v1", "v2", "v3"].contains(header.schemaVersion) else {
+        guard header.schemaVersion == "v1" || supportedVersions.contains(header.schemaVersion) else {
             throw BackupError.invalid("This data version is not supported. Update DODO before importing it.")
         }
-        let backup: Self
+        var backup: Self
         do {
-            var json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            var payload = data
             if header.schemaVersion == "v1" {
+                var json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
                 json["schemaVersion"] = "v2"
                 if let lists = json["lists"] as? [[String: Any]] {
                     json["lists"] = lists.map { original in
@@ -174,16 +177,15 @@ struct DODOBackup: Codable {
                         return task
                     }
                 }
+                payload = try JSONSerialization.data(withJSONObject: json)
             }
-            if var preferences = json["preferences"] as? [String: Any],
-               let content = preferences["listBadgeContent"] as? String {
-                preferences["listBadgeContent"] = ListBadgeContent.migratedValue(content)
-                json["preferences"] = preferences
-            }
-            backup = try decoder.decode(Self.self, from: JSONSerialization.data(withJSONObject: json))
-        }
-        catch { throw BackupError.invalid("The DODO data file is incomplete or damaged.") }
+            backup = try decoder.decode(Self.self, from: payload)
+        } catch { throw BackupError.invalid("The DODO data file is incomplete or damaged.") }
+        backup.preferences.listBadgeContent = ListBadgeContent.migratedValue(backup.preferences.listBadgeContent)
+        // Validate against the source version before upgrading the in-memory copy.
         try backup.validate()
+        backup.schemaVersion = currentVersion
+        if backup.preferences.dateBadgeUsesSystem == nil { backup.preferences.dateBadgeUsesSystem = true }
         return backup
     }
 
@@ -196,7 +198,7 @@ struct DODOBackup: Codable {
     }
 
     func validate() throws {
-        guard format == "dodo", ["v2", "v3"].contains(schemaVersion) else { throw BackupError.invalid("Unsupported DODO data file.") }
+        guard format == "dodo", Self.supportedVersions.contains(schemaVersion) else { throw BackupError.invalid("Unsupported DODO data file.") }
         try preferences.validate()
         func invalid() -> BackupError { .invalid("The file contains invalid tasks, lists, or tags.") }
         guard archivedCompletedCount >= 0,
@@ -217,7 +219,7 @@ struct DODOBackup: Codable {
                   task.repeatWeekdays.allSatisfy({ (1...7).contains($0) }),
                   rule != .custom || task.repeatIntervalUnit != nil || !task.repeatWeekdays.isEmpty,
                   (task.repeatIntervalUnit == nil && task.repeatInterval == nil) ||
-                    (schemaVersion == "v3" && rule == .custom && task.repeatWeekdays.isEmpty &&
+                    (schemaVersion != "v2" && rule == .custom && task.repeatWeekdays.isEmpty &&
                      task.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:)) != nil &&
                      (task.repeatInterval ?? 0) > 0),
                   task.repeatDay.map({ (1...31).contains($0) }) ?? true,
@@ -269,8 +271,7 @@ enum BackupStore {
         }
         let tasks = try context.fetch(FetchDescriptor<TaskRecord>(sortBy: [SortDescriptor(\.createdAt)]))
         let archives = try context.fetch(FetchDescriptor<CompletionArchive>())
-        return DODOBackup(schemaVersion: tasks.contains { $0.repeatIntervalUnit != nil } ? "v3" : "v2",
-                          preferences: BackupPreferences(defaults: defaults),
+        return DODOBackup(preferences: BackupPreferences(defaults: defaults),
                           archivedCompletedCount: try sum(archives.map(\.count)),
                           lists: exportedLists, tasks: tasks.map { BackupTask($0, listID: $0.list.flatMap { ids[$0.persistentModelID] }) })
     }

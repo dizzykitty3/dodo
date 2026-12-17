@@ -33,6 +33,8 @@ import Testing
     try store.importData(incoming, mode: .replace, context: context, defaults: defaults)
     let beforeImport = try #require(store.entries().first)
     #expect(beforeImport.taskCount == 1)
+    let snapshot = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: beforeImport.id)) as? [String: Any])
+    #expect(snapshot["schemaVersion"] as? String == "v4")
     #expect(defaults.integer(forKey: "todayPreviewLimit") == 5)
     #expect(try context.fetch(FetchDescriptor<TaskRecord>()).first?.title == "Imported")
     #expect(try context.fetch(FetchDescriptor<TaskRecord>()).first?.subtasks.first?.completedAt == date)

@@ -209,7 +209,7 @@ func customIntervalsKeepTheirOriginalCadence(unit: String, interval: Int, start:
     #expect(next.repeatIntervalUnit == unit && next.repeatInterval == interval)
 
     let backup = try DODOBackup.decode(BackupStore.snapshot(context: context).encoded())
-    #expect(backup.schemaVersion == "v3")
+    #expect(backup.schemaVersion == "v4")
     try BackupStore.apply(backup, mode: .replace, context: context, defaults: try #require(UserDefaults(suiteName: UUID().uuidString)))
     let imported = try context.fetch(FetchDescriptor<TaskRecord>())
     #expect(imported.contains { $0.dueDay == expected && $0.repeatIntervalUnit == unit && $0.repeatInterval == interval })
