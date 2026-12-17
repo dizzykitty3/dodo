@@ -27,7 +27,7 @@ struct HomeView: View {
                 card(summary, .completed)
                 card(summary, .deleted)
             }
-            .padding(.vertical, 6)
+            .padding(.bottom, 6)
             .padding(.horizontal, 20)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)

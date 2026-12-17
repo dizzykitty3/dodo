@@ -42,29 +42,21 @@ struct SettingsView: View {
 
     private var taskSettings: some View {
         Form {
-            Section {
+            Section("New Tasks") {
                 Toggle("Default Due Date to Today", isOn: $newTasksDueToday)
-            } header: {
-                Text("New Tasks")
-            } footer: {
-                Text("New tasks start with today’s date. You can change or remove it before saving.")
             }
-            Section {
-                Picker("Auto Clear", selection: $cleanupInterval) {
+            Section("Data Management") {
+                Picker("Clear Completed Tasks", selection: $cleanupInterval) {
                     Text("Never").tag(CleanupInterval.never)
                     Text("After 1 day").tag(CleanupInterval.oneDay)
                     Text("After 7 days").tag(CleanupInterval.sevenDays)
                 }
-                Picker("Auto Delete", selection: $trashRetention) {
+                Picker("Empty Recently Deleted", selection: $trashRetention) {
                     Text("Never").tag(TrashRetention.never)
                     Text("After 1 day").tag(TrashRetention.oneDay)
                     Text("After 7 days").tag(TrashRetention.sevenDays)
                     Text("After 1 month").tag(TrashRetention.oneMonth)
                 }
-            } header: {
-                Text("Data Management")
-            } footer: {
-                Text("Auto Clear moves completed tasks to Recently Deleted after completion. Future repeat occurrences are kept. Auto Delete permanently deletes tasks after they enter Recently Deleted.")
             }
             DataTransferSection(onImport: onImport, showingSnapshots: $showingSnapshots)
         }
@@ -113,16 +105,12 @@ struct SettingsView: View {
     private var todaySettings: some View {
         Form {
             Section("Today Card") { previewLimitPicker($previewLimit) }
-            Section {
+            Section("Dates and Order") {
                 Toggle("Hide Older Overdue Tasks", isOn: $hideOldOverdue)
                 if hideOldOverdue {
                     Stepper("Older Than \(overdueDays) Days", value: $overdueDays, in: 1...3650)
                 }
                 Toggle("Show Today Before Overdue", isOn: $todayBeforeOverdue)
-            } header: {
-                Text("Dates and Order")
-            } footer: {
-                Text("Date filters and task order apply to the Today card, list, and widget. Hidden overdue tasks remain in Scheduled.")
             }
             Section("Subtasks") {
                 Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
@@ -134,11 +122,17 @@ struct SettingsView: View {
 
     private var badgeSettings: some View {
         Form {
+            Section("Preview") {
+                ZStack(alignment: .leading) {
+                    badgePreview.id(previewIdentity).transition(.opacity)
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: previewIdentity)
+            }
             Section("List Badges") {
                 Toggle("Show Tag Badges", isOn: listBadge.$isVisible)
                 if listBadge.isVisible {
                     Picker("Content", selection: listBadge.$content) {
-                        ForEach(ListBadgeContent.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(ListBadgeContent.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     if listBadge.content == .both {
                         Picker("Separator", selection: listBadge.$separator) {
@@ -167,12 +161,6 @@ struct SettingsView: View {
                     }
                     Toggle("Show Current Year", isOn: dateBadge.$showsCurrentYear)
                 }
-            }
-            Section("Preview") {
-                ZStack(alignment: .leading) {
-                    badgePreview.id(previewIdentity).transition(.opacity)
-                }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: previewIdentity)
             }
         }
         .navigationTitle("Badge Settings")

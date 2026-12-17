@@ -3,6 +3,8 @@ import SwiftUI
 enum ListBadgeContent: String, CaseIterable {
     case list = "List Name", tag = "Tag Name", both = "List + Tag"
 
+    var title: String { self == .both ? "List Name & Tag Name" : rawValue }
+
     static func migratedValue(_ value: String) -> String {
         switch value {
         case "Group Name": tag.rawValue

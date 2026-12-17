@@ -53,8 +53,8 @@ struct DataTransferSection: View {
 
     var body: some View {
         Section {
-            Button("Export Data") { export() }.tint(.blue)
-            Button("Import & Merge Data") { beginImport(.merge) }.tint(.blue)
+            Button("Export Backup") { export() }.tint(.blue)
+            Button("Import & Merge") { beginImport(.merge) }.tint(.blue)
             Button("Import & Replace All") { beginImport(.replace) }.tint(.blue)
             if hasSnapshots {
                 NavigationLink("Import Snapshots") { ImportSnapshotsView(onRestore: onImport) }
@@ -64,9 +64,6 @@ struct DataTransferSection: View {
             Text("Export & Import")
         } footer: {
             if busy { Text("Importing data…") }
-            else {
-                Text("Export backs up all data and settings. Merge adds imported data and keeps your settings. Replace All replaces all local data and settings.")
-            }
         }
         .onAppear { refreshSnapshots() }
         .disabled(busy)
@@ -121,7 +118,7 @@ struct DataTransferSection: View {
         onImport()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         imported = true
-        successMessage = "\(backup.tasks.count.formatted()) tasks imported. Restore an import snapshot to undo this import."
+        successMessage = "\(backup.tasks.count.formatted()) tasks imported."
     }
 
     private func refreshSnapshots() {

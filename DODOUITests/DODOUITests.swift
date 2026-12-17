@@ -185,7 +185,7 @@ final class DODOUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["Tasks"].tap()
         XCTAssertTrue(app.navigationBars["Tasks"].waitForExistence(timeout: 5))
-        let export = app.buttons["Export Data"]
+        let export = app.buttons["Export Backup"]
         for _ in 0..<8 {
             if export.isHittable { break }
             app.swipeUp()
@@ -195,7 +195,7 @@ final class DODOUITests: XCTestCase {
         XCTAssertTrue(app.buttons["DOCPicker.actionButton"].waitForExistence(timeout: 10), app.debugDescription)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(export.waitForExistence(timeout: 5))
-        let importButton = app.buttons["Import Data"]
+        let importButton = app.buttons["Import & Merge"]
         for _ in 0..<4 {
             if importButton.exists && importButton.isHittable { break }
             app.swipeUp()
