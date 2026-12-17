@@ -2,8 +2,6 @@ import SwiftData
 import SwiftUI
 
 struct ListsSettingsView: View {
-    @Binding var sortScheduled: Bool
-    @Binding var sortCompleted: Bool
     @Environment(\.modelContext) private var context
     @Query(sort: TaskListRecord.displayOrder) private var lists: [TaskListRecord]
     @Query private var tasks: [TaskRecord]
@@ -21,14 +19,6 @@ struct ListsSettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle("Sort Scheduled by Due Date", isOn: $sortScheduled)
-                Toggle("Sort Completed by Completion Time", isOn: $sortCompleted)
-            } header: {
-                Text("List Sorting")
-            } footer: {
-                Text("Lists show newly created tasks first by default.")
-            }
             Section {
                 ForEach(lists) { list in
                     Button {

@@ -50,8 +50,6 @@ struct ContentView: View {
     @State private var panel: Panel?
     @State private var panelSessionID = UUID()
     @Environment(\.modelContext) private var context
-    @AppStorage("sortScheduledByDate") private var sortScheduled = true
-    @AppStorage("sortCompletedByDate") private var sortCompleted = true
     @State private var pendingRemoval: [PersistentIdentifier: Date] = [:]
     @State private var toastMessage = ""
     @State private var toastID: UUID?
@@ -89,7 +87,6 @@ struct ContentView: View {
                                 editSessionID = UUID()
                                 editingTask = record
                             }, showToast: showToast, onNewTask: { openComposer(from: list, tagID: $0) },
-                                         sortScheduled: sortScheduled, sortCompleted: sortCompleted,
                                          pendingRemoval: $pendingRemoval)
                                 .navigationTitle(list.title)
                                 .toolbar(.visible, for: .navigationBar)
@@ -288,7 +285,6 @@ struct ContentView: View {
 
     private var settingsPage: some View {
         SettingsView(previewLimit: $todayPreviewLimit, urgentPreviewLimit: $urgentPreviewLimit,
-                     sortScheduled: $sortScheduled, sortCompleted: $sortCompleted,
                      completedCount: archives.reduce(0) { $0 + $1.count } + tasks.filter(\.countedCompletion).count,
                      onImport: {
                          path = []

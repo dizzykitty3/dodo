@@ -20,8 +20,6 @@ struct BackupPreferences: Codable {
     var todayBeforeOverdue: Bool?
     var todayPreviewLimit: Int
     var urgentPreviewLimit: Int
-    var sortScheduledByDate: Bool
-    var sortCompletedByDate: Bool
     var completedCleanupInterval: Int
     var trashRetention: Int
     var listBadgeContent: String
@@ -56,8 +54,6 @@ struct BackupPreferences: Codable {
         newTasksDueToday = value("newTasksDueToday", false)
         todayPreviewLimit = value("todayPreviewLimit", 5)
         urgentPreviewLimit = value("urgentPreviewLimit", 5)
-        sortScheduledByDate = value("sortScheduledByDate", true)
-        sortCompletedByDate = value("sortCompletedByDate", true)
         completedCleanupInterval = value("completedCleanupInterval", 0)
         trashRetention = value("trashRetention", 7)
         listBadgeContent = ListBadgeContent.migratedValue(value("listBadgeContent", ListBadgeContent.list.rawValue))
@@ -99,7 +95,6 @@ struct BackupPreferences: Codable {
             "todayOverdueDays": todayOverdueDays ?? 30,
             "todayBeforeOverdue": todayBeforeOverdue ?? false,
             "todayPreviewLimit": todayPreviewLimit, "urgentPreviewLimit": urgentPreviewLimit,
-            "sortScheduledByDate": sortScheduledByDate, "sortCompletedByDate": sortCompletedByDate,
             "completedCleanupInterval": completedCleanupInterval, "trashRetention": trashRetention,
             "listBadgeContent": listBadgeContent, "listBadgeSeparator": listBadgeSeparator,
             "dateBadgeUsesSystem": usesSystemDateFormat,

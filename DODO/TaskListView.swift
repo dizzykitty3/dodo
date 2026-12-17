@@ -8,8 +8,6 @@ struct TaskListView: View {
     let onEdit: (TaskRecord) -> Void
     let showToast: (String) -> Void
     let onNewTask: (UUID?) -> Void
-    let sortScheduled: Bool
-    let sortCompleted: Bool
     @Binding var pendingRemoval: [PersistentIdentifier: Date]
     @Environment(\.modelContext) private var context
     @AppStorage("todayHideOlderCompletedSubtasks") private var hideOlderCompletedSubtasks = false
@@ -44,9 +42,9 @@ struct TaskListView: View {
                             .tint(.blue)
                     }
                 }
-            } else if list == .scheduled && sortScheduled {
+            } else if list == .scheduled {
                 scheduledSections(records, today: filter.now)
-            } else if list == .completed && sortCompleted {
+            } else if list == .completed {
                 rows(records.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) })
             } else {
                 rows(records)

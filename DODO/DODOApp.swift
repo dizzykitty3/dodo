@@ -8,6 +8,8 @@ struct DODOApp: App {
             UserDefaults.standard.set(ListBadgeContent.migratedValue(value), forKey: "listBadgeContent")
         }
         let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: "sortScheduledByDate")
+        defaults.removeObject(forKey: "sortCompletedByDate")
         if defaults.object(forKey: "dateBadgeUsesSystem") == nil {
             defaults.set(BackupPreferences(defaults: defaults).usesSystemDateFormat, forKey: "dateBadgeUsesSystem")
         }

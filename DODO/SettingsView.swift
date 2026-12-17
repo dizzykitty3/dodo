@@ -3,8 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @Binding var previewLimit: Int
     @Binding var urgentPreviewLimit: Int
-    @Binding var sortScheduled: Bool
-    @Binding var sortCompleted: Bool
     @AppStorage("hideYearProgress") private var hideYearProgress = false
     @AppStorage("completedCleanupInterval") private var cleanupInterval = CleanupInterval.never
     @AppStorage("trashRetention") private var trashRetention = TrashRetention.sevenDays
@@ -68,7 +66,7 @@ struct SettingsView: View {
     }
 
     private var listSettings: some View {
-        ListsSettingsView(sortScheduled: $sortScheduled, sortCompleted: $sortCompleted)
+        ListsSettingsView()
     }
 
     private var interfaceSettings: some View {
