@@ -44,7 +44,7 @@ struct SettingsView: View {
                 Toggle("Default Due Date to Today", isOn: $newTasksDueToday)
             }
             Section("Subtasks") {
-                Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
+                Toggle("Hide Older Completed Subtasks", isOn: $hideOlderCompletedSubtasks)
             }
             Section("Data Management") {
                 Picker("Clear Completed Tasks", selection: $cleanupInterval) {
