@@ -1,6 +1,36 @@
 import SwiftData
 import SwiftUI
 
+struct RepeatSelection {
+    static let options: [RepeatRule] = [.never, .daily, .weekly, .monthly, .yearly, .custom]
+
+    let rule: RepeatRule
+    var unit: RepeatIntervalUnit?
+    var interval: Int?
+    var weekdays: Set<Int> = []
+
+    init(task: TaskRecord?) {
+        let stored = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
+        switch stored {
+        case .weekdays:
+            rule = .custom
+            weekdays = Set(2...6)
+        case .weekends:
+            rule = .custom
+            weekdays = [1, 7]
+        case .biweekly:
+            rule = .custom
+            unit = .weeks
+            interval = 2
+        default:
+            rule = stored
+            unit = task?.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:))
+            interval = task?.repeatInterval
+            weekdays = Set(task?.repeatWeekdays ?? [])
+        }
+    }
+}
+
 struct TaskEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -26,6 +56,7 @@ struct TaskEditor: View {
     @State private var title: String
     @State private var hasDate: Bool
     @State private var date: Date
+    private let initialRepeat: RepeatSelection
     @State private var rule: RepeatRule
     @State private var intervalUnit: RepeatIntervalUnit?
     @State private var intervalText: String
@@ -55,7 +86,7 @@ struct TaskEditor: View {
         self.task = duplicate ? nil : task
         _detailsExpanded = State(initialValue: task != nil)
         let date = task?.dueDay.flatMap { try? TaskRecord.dayFormat.parseStrategy.parse($0) } ?? .now
-        let rule = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
+        initialRepeat = RepeatSelection(task: task)
         _notes = State(initialValue: task?.notes ?? "")
         _linkText = State(initialValue: task?.link?.absoluteString ?? "")
         _title = State(initialValue: Self.singleLine(task?.title ?? ""))
@@ -65,10 +96,10 @@ struct TaskEditor: View {
             ?? (presetToday ?? UserDefaults.standard.bool(forKey: "newTasksDueToday"))
         _hasDate = State(initialValue: startsWithDate)
         _initialHasDate = State(initialValue: startsWithDate)
-        _rule = State(initialValue: rule)
-        _intervalUnit = State(initialValue: task?.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:)))
-        _intervalText = State(initialValue: String(task?.repeatInterval ?? 1))
-        _selectedWeekdays = State(initialValue: Set(task?.repeatWeekdays ?? []))
+        _rule = State(initialValue: initialRepeat.rule)
+        _intervalUnit = State(initialValue: initialRepeat.unit)
+        _intervalText = State(initialValue: String(initialRepeat.interval ?? 1))
+        _selectedWeekdays = State(initialValue: initialRepeat.weekdays)
         _urgent = State(initialValue: task?.isUrgent ?? presetUrgent)
         let children = task?.displayedSubtasks ?? []
         _subtasks = State(initialValue: duplicate ? children.map { Subtask(title: $0.title) } : children)
@@ -128,7 +159,7 @@ struct TaskEditor: View {
                     Toggle("Set date", isOn: $hasDate)
                     if hasDate { DatePicker("Date", selection: $date, displayedComponents: .date) }
                     Picker("Repeat", selection: $rule) {
-                        ForEach(RepeatRule.allCases, id: \.self) { Text($0.rawValue) }
+                        ForEach(RepeatSelection.options, id: \.self) { Text($0.rawValue) }
                     }
                     if rule == .custom {
                         Picker("Repeat By", selection: $intervalUnit) {
@@ -228,14 +259,12 @@ struct TaskEditor: View {
     }
 
     private var hasChanges: Bool {
-        let originalRule = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
         return title != Self.singleLine(task?.title ?? "") || linkText != (task?.link?.absoluteString ?? "")
             || notes != (task?.notes ?? "")
             || list != (task?.list ?? presetList) || tagID != (task?.tagID ?? presetTagID)
-            || urgent != (task?.isUrgent ?? presetUrgent) || rule != originalRule
+            || urgent != (task?.isUrgent ?? presetUrgent) || repeatChanged
             || hasDate != initialHasDate
             || (hasDate && !Calendar.current.isDate(date, inSameDayAs: initialDate))
-            || (rule == .custom && customRepeatChanged)
             || subtasks != (task?.displayedSubtasks ?? [])
     }
 
@@ -244,10 +273,12 @@ struct TaskEditor: View {
         return value
     }
 
-    private var customRepeatChanged: Bool {
-        if intervalUnit?.rawValue != task?.repeatIntervalUnit { return true }
-        if intervalUnit != nil { return interval != task?.repeatInterval }
-        return selectedWeekdays != Set(task?.repeatWeekdays ?? [])
+    private var repeatChanged: Bool {
+        if rule != initialRepeat.rule { return true }
+        guard rule == .custom else { return false }
+        if intervalUnit != initialRepeat.unit { return true }
+        if intervalUnit != nil { return interval != initialRepeat.interval }
+        return selectedWeekdays != initialRepeat.weekdays
     }
 
     private func insertSubtask(at index: Int) {
@@ -294,10 +325,13 @@ struct TaskEditor: View {
         record.notes = notesEmpty ? nil : notes
         record.link = webURL
         record.title = cleanTitle
-        record.repeatRule = rule.rawValue
-        record.repeatIntervalUnit = rule == .custom ? intervalUnit?.rawValue : nil
-        record.repeatInterval = record.repeatIntervalUnit == nil ? nil : interval
-        record.repeatWeekdays = rule == .custom && intervalUnit == nil ? selectedWeekdays.sorted() : []
+        // Keep legacy presets intact when only unrelated task fields changed.
+        if task == nil || repeatChanged {
+            record.repeatRule = rule.rawValue
+            record.repeatIntervalUnit = rule == .custom ? intervalUnit?.rawValue : nil
+            record.repeatInterval = record.repeatIntervalUnit == nil ? nil : interval
+            record.repeatWeekdays = rule == .custom && intervalUnit == nil ? selectedWeekdays.sorted() : []
+        }
         record.setDueDate(hasDate ? date : nil, preserveAnchor: preserveAnchor)
         record.list = list
         record.tagID = list?.tags.first { $0.id == tagID }?.id

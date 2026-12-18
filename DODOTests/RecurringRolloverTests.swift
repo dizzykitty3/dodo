@@ -214,3 +214,26 @@ func customIntervalsKeepTheirOriginalCadence(unit: String, interval: Int, start:
     let imported = try context.fetch(FetchDescriptor<TaskRecord>())
     #expect(imported.contains { $0.dueDay == expected && $0.repeatIntervalUnit == unit && $0.repeatInterval == interval })
 }
+
+@MainActor
+@Test func legacyRepeatPresetsHaveEquivalentCustomSelections() throws {
+    #expect(RepeatSelection.options == [.never, .daily, .weekly, .monthly, .yearly, .custom])
+    for preset in [RepeatRule.weekdays, .weekends, .biweekly] {
+        let original = TaskRecord(title: "Original")
+        original.repeatRule = preset.rawValue
+        let selection = RepeatSelection(task: original)
+        #expect(selection.rule == .custom)
+        #expect(original.repeatRule == preset.rawValue)
+        let custom = TaskRecord(title: "Equivalent")
+        custom.repeatRule = selection.rule.rawValue
+        custom.repeatIntervalUnit = selection.unit?.rawValue
+        custom.repeatInterval = selection.interval
+        custom.repeatWeekdays = selection.weekdays.sorted()
+        for date in ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"] {
+            original.dueDay = date
+            custom.dueDay = date
+            let expected = try #require(CompletedTaskCleanup.rolloverDeadline(for: original))
+            #expect(CompletedTaskCleanup.rolloverDeadline(for: custom) == expected)
+        }
+    }
+}
