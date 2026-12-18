@@ -12,43 +12,42 @@ struct TaskListView: View {
     @Environment(\.modelContext) private var context
     @AppStorage("todayHideOlderCompletedSubtasks") private var hideOlderCompletedSubtasks = false
 
+    @State private var selection: TaskSection.ID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        let sections = list == .today ? filter.todaySections(includePending: true) : nil
-        let records = sections?.ordered ?? filter.items(list, includePending: true)
+        let today = list == .today ? filter.todaySections(includePending: true) : nil
+        let records = today?.ordered ?? filter.items(list, includePending: true)
+        let sections = groups(records, today: today)
+        let ids = sections.map(\.id)
+        let active = selection.flatMap { ids.count > 1 && ids.contains($0) ? $0 : nil }
+        let visible = sections.filter { active == nil || $0.id == active }
         return List {
-            if let sections {
-                let overdue = sections.overdue
-                let dueToday = sections.today
-                if sections.todayFirst {
-                    daySection("Today", dueToday)
-                    daySection("Overdue", overdue)
-                } else {
-                    daySection("Overdue", overdue)
-                    daySection("Today", dueToday)
-                }
-            } else if let customList = list.list {
-                let tasksByTag = Dictionary(grouping: records, by: \.tagID)
-                Section {
-                    rows(tasksByTag[nil] ?? [])
-                    Button("New Task") { onNewTask(nil) }
-                        .tint(.blue)
-                } header: {
-                    Text("Untagged")
-                }
-                ForEach(customList.tags) { tag in
-                    Section(tag.name) {
-                        rows(tasksByTag[tag.id] ?? [])
-                        Button("New Task") { onNewTask(tag.id) }
-                            .tint(.blue)
+            if !sections.isEmpty {
+                ForEach(visible) { section in
+                    if section.divider && active == nil { dateSectionDivider }
+                    Section(section.title) {
+                        rows(section.records)
+                        if case .tag(let id) = section.id {
+                            Button("New Task") { onNewTask(id) }
+                                .tint(.blue)
+                        }
                     }
                 }
-            } else if list == .scheduled {
-                scheduledSections(records, today: filter.now)
             } else if list == .completed {
                 rows(records.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) })
             } else {
                 rows(records)
             }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: active)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if sections.count > 1 {
+                TaskSectionBar(sections: sections, selection: $selection)
+            }
+        }
+        .onChange(of: ids) { _, _ in
+            if active == nil { selection = nil }
         }
         .environment(\.hidesOlderCompletedSubtasks, hideOlderCompletedSubtasks)
         .environment(\.showsTaskListBadge, list.list == nil)
@@ -59,37 +58,11 @@ struct TaskListView: View {
         }
     }
 
-    @ViewBuilder
-    private func scheduledSections(_ records: [TaskRecord], today: Date) -> some View {
-        let calendar = Calendar.autoupdatingCurrent
-        let start = calendar.startOfDay(for: today)
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: start),
-           let week = calendar.dateInterval(of: .weekOfYear, for: start),
-           let followingWeek = calendar.dateInterval(of: .weekOfYear, for: week.end) {
-            let todayKey = start.formatted(TaskRecord.dayFormat)
-            let tomorrowKey = tomorrow.formatted(TaskRecord.dayFormat)
-            let nextWeekKey = week.end.formatted(TaskRecord.dayFormat)
-            let laterKey = followingWeek.end.formatted(TaskRecord.dayFormat)
-            let sorted = records.sorted { ($0.dueDay ?? "") < ($1.dueDay ?? "") }
-            let buckets = Dictionary(grouping: sorted) { task in
-                let day = task.dueDay ?? ""
-                if day < todayKey { return "Overdue" }
-                if day == todayKey { return "Today" }
-                if day == tomorrowKey { return "Tomorrow" }
-                if day < nextWeekKey { return "This Week" }
-                if day < laterKey { return "Next Week" }
-                return "Later"
-            }
-            let upcoming = ["Tomorrow", "This Week", "Next Week", "Later"].filter { buckets[$0] != nil }
-            daySection("Overdue", buckets["Overdue"] ?? [])
-            daySection("Today", buckets["Today"] ?? [])
-            if (buckets["Overdue"] != nil || buckets["Today"] != nil) && !upcoming.isEmpty {
-                dateSectionDivider
-            }
-            ForEach(upcoming, id: \.self) { title in
-                daySection(title, buckets[title] ?? [])
-            }
-        }
+    private func groups(_ records: [TaskRecord], today: TodayRules.Sections<TaskRecord>?) -> [TaskSection] {
+        if let today { return TaskSection.today(today) }
+        if let custom = list.list { return TaskSection.custom(custom, records: records) }
+        if list == .scheduled { return TaskSection.scheduled(records, today: filter.now) }
+        return []
     }
 
     private var dateSectionDivider: some View {
@@ -104,11 +77,6 @@ struct TaskListView: View {
                 .accessibilityHidden(true)
         }
         .listSectionMargins(.vertical, 0)
-    }
-
-    @ViewBuilder
-    private func daySection(_ title: String, _ records: [TaskRecord]) -> some View {
-        if !records.isEmpty { Section(title) { rows(records) } }
     }
 
     private func rows(_ records: [TaskRecord]) -> some View {
