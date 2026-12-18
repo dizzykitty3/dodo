@@ -39,7 +39,29 @@ enum TaskList: Hashable, Identifiable {
         case .noDate: Color.indigo
         }
     }
-    var canCreateTask: Bool { self != .completed && self != .deleted }
+
+    var emptyState: (title: String, description: String)? {
+        switch self {
+        case .urgent:
+            ("No Urgent Tasks", "Tasks marked as urgent appear here. Tap New Task to add one.")
+        case .today:
+            ("No Tasks for Today", "Tasks due today and overdue tasks appear here. Tap New Task to add one.")
+        case .scheduled:
+            ("No Scheduled Tasks", "Tasks with a due date appear here. Tap New Task and set a due date.")
+        case .noDate:
+            ("No Undated Tasks", "Tasks without a due date appear here. Tap New Task to add one.")
+        case .all:
+            ("No Tasks", "All your tasks appear here, including completed tasks. Tap New Task to add one.")
+        case .incomplete:
+            ("No Incomplete Tasks", "Tasks you haven’t completed appear here. Tap New Task to add one.")
+        case .completed:
+            ("No Completed Tasks", "Tasks you complete appear here.")
+        case .deleted:
+            ("No Recently Deleted Tasks", "Tasks you delete appear here before permanent deletion.")
+        case .custom:
+            nil
+        }
+    }
 
     var symbol: String {
         switch self {

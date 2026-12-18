@@ -53,23 +53,8 @@ struct TaskListView: View {
         .environment(\.hidesOlderCompletedSubtasks, list == .today && hideOlderCompletedSubtasks)
         .environment(\.showsTaskListBadge, list.list == nil)
         .overlay {
-            if records.isEmpty && list.list == nil {
-                if list == .noDate {
-                    ContentUnavailableView("No Undated Tasks", systemImage: list.symbol,
-                                           description: Text("Choose New Task and leave Set Date off to add a task without a due date."))
-                } else if list == .today {
-                    ContentUnavailableView("No Tasks for Today", systemImage: list.symbol,
-                                           description: Text("Tasks due today and overdue tasks appear here. Choose New Task to add one for today."))
-                } else if list.canCreateTask {
-                    ContentUnavailableView("No Tasks", systemImage: list.symbol,
-                                           description: Text("Select New Task to create a task."))
-                } else if list == .completed {
-                    ContentUnavailableView("No Completed Tasks", systemImage: list.symbol,
-                                           description: Text("Tasks you complete appear here."))
-                } else {
-                    ContentUnavailableView("No Recently Deleted Tasks", systemImage: list.symbol,
-                                           description: Text("Tasks you delete appear here before permanent deletion."))
-                }
+            if records.isEmpty, let state = list.emptyState {
+                ContentUnavailableView(state.title, systemImage: list.symbol, description: Text(state.description))
             }
         }
     }
