@@ -27,6 +27,9 @@ final class TaskRecord {
     var createdAt = Date.now
     // Store a calendar day independently of time zone and daylight saving changes.
     var dueDay: String?
+    // Local wall-clock time and reminder lead time, both in minutes.
+    var dueMinute: Int?
+    var reminderMinutes: Int?
     var repeatRule = RepeatRule.never.rawValue
     var repeatDay: Int?
     var repeatIntervalUnit: String?
@@ -144,6 +147,10 @@ extension TaskRecord {
         let day = date?.formatted(Self.dayFormat)
         let unchanged = day == dueDay
         dueDay = day
+        if day == nil {
+            dueMinute = nil
+            reminderMinutes = nil
+        }
         let rule = RepeatRule(rawValue: repeatRule)
         let unit = repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:))
         guard let date, rule == .monthly || rule == .yearly ||

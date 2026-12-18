@@ -55,6 +55,7 @@ struct TaskEditor: View {
     @State private var titleBlurRequest = 0
     @State private var title: String
     @State private var hasDate: Bool
+    @State private var timing: TaskTimeDraft
     @State private var date: Date
     private let initialRepeat: RepeatSelection
     @State private var rule: RepeatRule
@@ -67,7 +68,8 @@ struct TaskEditor: View {
     @FocusState private var focusedField: Field?
     @State private var didSave = false
     @State private var confirmingDelete = false
-    @State private var confirmingNotesRemoval = false
+    @State private var confirmingRemoval = false
+    @State private var removalPrompt = ""
     @State private var errorMessage: String?
 
     init(task: TaskRecord? = nil, duplicate: Bool = false, presetToday: Bool? = nil,
@@ -95,6 +97,7 @@ struct TaskEditor: View {
         let startsWithDate = task.map { $0.dueDay != nil }
             ?? (presetToday ?? UserDefaults.standard.bool(forKey: "newTasksDueToday"))
         _hasDate = State(initialValue: startsWithDate)
+        _timing = State(initialValue: TaskTimeDraft(task: task))
         _initialHasDate = State(initialValue: startsWithDate)
         _rule = State(initialValue: initialRepeat.rule)
         _intervalUnit = State(initialValue: initialRepeat.unit)
@@ -155,9 +158,11 @@ struct TaskEditor: View {
                 .tint(.blue)
             }
             if detailsExpanded {
-                Section("Schedule") {
+                Section("Date & Repeat") {
                     Toggle("Set date", isOn: $hasDate)
-                    if hasDate { DatePicker("Date", selection: $date, displayedComponents: .date) }
+                    if hasDate {
+                        DatePicker("Date", selection: $date, displayedComponents: .date)
+                    }
                     Picker("Repeat", selection: $rule) {
                         ForEach(RepeatSelection.options, id: \.self) { Text($0.rawValue) }
                     }
@@ -178,6 +183,11 @@ struct TaskEditor: View {
                         } else {
                             CustomRepeatPicker(selection: $selectedWeekdays)
                         }
+                    }
+                }
+                if hasDate {
+                    Section("Time") {
+                        TaskTimeFields(draft: $timing, date: date)
                     }
                 }
                 Section {
@@ -242,8 +252,8 @@ struct TaskEditor: View {
                     .disabled(!canSave)
             }
         }
-        .confirmationDialog("Remove the notes from this task?", isPresented: $confirmingNotesRemoval, titleVisibility: .visible) {
-            Button("Remove Notes and Save", role: .destructive) { save(confirmRemoval: true) }
+        .confirmationDialog(removalPrompt, isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button("Remove and Save", role: .destructive) { save(confirmRemoval: true) }
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete this task and its subtasks?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -264,6 +274,7 @@ struct TaskEditor: View {
             || list != (task?.list ?? presetList) || tagID != (task?.tagID ?? presetTagID)
             || urgent != (task?.isUrgent ?? presetUrgent) || repeatChanged
             || hasDate != initialHasDate
+            || (hasDate && timing.differs(from: task))
             || (hasDate && !Calendar.current.isDate(date, inSameDayAs: initialDate))
             || subtasks != (task?.displayedSubtasks ?? [])
     }
@@ -307,15 +318,23 @@ struct TaskEditor: View {
     private var invalidLink: Bool { !trimmedLink.isEmpty && webURL == nil }
 
     private var canSave: Bool {
-        !cleanTitle.isEmpty && !invalidLink && (rule != .custom || (intervalUnit == nil ? !selectedWeekdays.isEmpty : interval != nil))
+        !cleanTitle.isEmpty && !invalidLink && (!hasDate || timing.isValid) && (rule != .custom || (intervalUnit == nil ? !selectedWeekdays.isEmpty : interval != nil))
     }
 
     private func save(addAnother: Bool = false, confirmRemoval: Bool = false) {
         guard canSave, !didSave else { return }
         let notesEmpty = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if task?.notes != nil && notesEmpty && !confirmRemoval {
-            confirmingNotesRemoval = true
-            return
+        if let task, !confirmRemoval {
+            var removed: [String] = []
+            if task.notes != nil && notesEmpty { removed.append("notes") }
+            if task.dueDay != nil && !hasDate { removed.append("due date") }
+            if task.dueMinute != nil && (!hasDate || !timing.hasTime) { removed.append("due time") }
+            if task.reminderMinutes != nil && (!hasDate || timing.lead == nil) { removed.append("reminder") }
+            if !removed.isEmpty {
+                removalPrompt = "Remove the " + removed.formatted(.list(type: .and)) + " from this task?"
+                confirmingRemoval = true
+                return
+            }
         }
         let record = task ?? TaskRecord(title: cleanTitle)
         let preserveAnchor = task != nil && record.repeatRule == rule.rawValue
@@ -333,6 +352,10 @@ struct TaskEditor: View {
             record.repeatWeekdays = rule == .custom && intervalUnit == nil ? selectedWeekdays.sorted() : []
         }
         record.setDueDate(hasDate ? date : nil, preserveAnchor: preserveAnchor)
+        if hasDate {
+            record.dueMinute = timing.minute
+            record.reminderMinutes = timing.lead
+        }
         record.list = list
         record.tagID = list?.tags.first { $0.id == tagID }?.id
         record.isUrgent = urgent

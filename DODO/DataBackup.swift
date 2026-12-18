@@ -106,6 +106,8 @@ struct BackupTask: Codable {
     var notes: String?
     var createdAt: Date
     var dueDay: String?
+    var dueMinute: Int?
+    var reminderMinutes: Int?
     var repeatRule: String
     var repeatDay: Int?
     var repeatIntervalUnit: String?
@@ -124,6 +126,8 @@ struct BackupTask: Codable {
     var subtasks: [Subtask]
 
     init(_ task: TaskRecord, listID: UUID?) {
+        dueMinute = task.dueMinute
+        reminderMinutes = task.reminderMinutes
         notes = task.notes
         title = task.title; link = task.link; createdAt = task.createdAt; dueDay = task.dueDay
         repeatIntervalUnit = task.repeatIntervalUnit; repeatInterval = task.repeatInterval
@@ -226,6 +230,12 @@ struct DODOBackup: Codable {
                   Set(task.subtasks.map(\.id)).count == task.subtasks.count else { throw invalid() }
             if let url = task.link {
                 guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { throw invalid() }
+            }
+            if let minute = task.dueMinute {
+                guard task.dueDay != nil, (0..<1440).contains(minute) else { throw invalid() }
+            }
+            if let lead = task.reminderMinutes {
+                guard task.dueMinute != nil, TaskTime.validLead.contains(lead) else { throw invalid() }
             }
             if let day = task.dueDay {
                 let formatter = DateFormatter()
@@ -331,6 +341,8 @@ enum BackupStore {
             let keyMap = Dictionary(uniqueKeysWithValues: keys.map { ($0, mode == .merge ? UUID() : $0) })
             for incoming in backup.tasks {
                 let task = TaskRecord(title: incoming.title)
+                task.dueMinute = incoming.dueMinute
+                task.reminderMinutes = incoming.reminderMinutes
                 task.notes = incoming.notes
                 task.link = incoming.link; task.createdAt = incoming.createdAt; task.dueDay = incoming.dueDay
                 task.repeatRule = incoming.repeatRule; task.repeatDay = incoming.repeatDay

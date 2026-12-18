@@ -6,6 +6,7 @@ struct TaskQuickActions: ViewModifier {
     let record: TaskRecord
     let lists: [TaskListRecord]
     let onDuplicate: () -> Void
+    @State private var removingDate = false
     @State private var pickingDate = false
     @State private var duplicating = false
     @State private var errorMessage: String?
@@ -22,7 +23,7 @@ struct TaskQuickActions: ViewModifier {
                         Button("Next Week", systemImage: "calendar") { schedule(inDays: 7) }
                         Button("Pick Date", systemImage: "calendar.badge.clock") { pickingDate = true }
                         Button("Remove Date", systemImage: "calendar.badge.minus") {
-                            update { record.setDueDate(nil) }
+                            removingDate = true
                         }
                         .disabled(record.dueDay == nil)
                     }
@@ -45,6 +46,12 @@ struct TaskQuickActions: ViewModifier {
                         .disabled(lists.isEmpty && record.list == nil)
                         Button("Duplicate", systemImage: "plus.square.on.square") { duplicating = true }
                     }
+                }
+                .confirmationDialog("Remove the due date?", isPresented: $removingDate, titleVisibility: .visible) {
+                    Button("Remove Date", role: .destructive) { update { record.setDueDate(nil) } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    if record.dueMinute != nil { Text("This also removes the due time and any reminder.") }
                 }
                 .sheet(isPresented: $pickingDate) {
                     QuickDatePicker(day: record.dueDay) { date in

@@ -133,6 +133,8 @@ enum CompletedTaskCleanup {
         next.occurrenceKey = key
         record.successorKey = key
         next.dueDay = date.formatted(TaskRecord.dayFormat)
+        next.dueMinute = record.dueMinute
+        next.reminderMinutes = record.reminderMinutes
         next.repeatRule = record.repeatRule
         next.repeatWeekdays = record.repeatWeekdays
         next.repeatIntervalUnit = record.repeatIntervalUnit
@@ -161,7 +163,7 @@ enum CompletedTaskCleanup {
         return day
     }
 
-    private static func nextScheduledDate(after anchor: Date, scheduled: Date, record: TaskRecord) -> Date? {
+    static func nextScheduledDate(after anchor: Date, scheduled: Date, record: TaskRecord) -> Date? {
         guard let rule = RepeatRule(rawValue: record.repeatRule), rule != .never else { return nil }
         let calendar = Calendar(identifier: .gregorian)
         if rule == .custom, let rawUnit = record.repeatIntervalUnit {

@@ -21,6 +21,7 @@ struct TaskRow: View {
                         TaskBadges(record: record)
                     }
                     let badgeTitle = listBadge.title(for: record)
+                    DueTimeLabel(record: record)
                     SearchDetails(details: details, badgeTitle: badgeTitle)
                     TaskListDetails(quickActionRecord: nil, badgeTitle: badgeTitle)
                 }
@@ -102,6 +103,7 @@ private struct CompletionRow: View {
                                     TaskTitle(title: record.title).strikethrough(completed)
                                     TaskBadges(record: record)
                                 }
+                                DueTimeLabel(record: record)
                                 SearchDetails(details: searchDetails, badgeTitle: details.badgeTitle)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,5 +241,25 @@ private struct TaskBadges: View {
             }
         }
         .foregroundStyle(.secondary)
+    }
+}
+
+private struct DueTimeLabel: View {
+    let record: TaskRecord
+
+    var body: some View {
+        if let minute = record.dueMinute, let day = record.dueDay,
+           let date = try? TaskRecord.dayFormat.parseStrategy.parse(day),
+           let due = TaskTime.date(on: date, minute: minute) {
+            HStack(spacing: 4) {
+                Image(systemName: "clock")
+                Text(due, style: .time)
+                if record.reminderMinutes != nil && record.completedAt == nil && record.deletedAt == nil {
+                    Image(systemName: "bell.fill").accessibilityLabel("Reminder")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(record.completedAt == nil && due < .now ? Color.red : .secondary)
+        }
     }
 }

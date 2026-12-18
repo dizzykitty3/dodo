@@ -38,7 +38,9 @@ struct TaskSection: Identifiable {
         let tomorrowKey = tomorrow.formatted(TaskRecord.dayFormat)
         let nextWeekKey = week.end.formatted(TaskRecord.dayFormat)
         let laterKey = followingWeek.end.formatted(TaskRecord.dayFormat)
-        let sorted = records.sorted { ($0.dueDay ?? "") < ($1.dueDay ?? "") }
+        let sorted = records.sorted {
+            ($0.dueDay ?? "", $0.dueMinute ?? 1440) < ($1.dueDay ?? "", $1.dueMinute ?? 1440)
+        }
         let buckets = Dictionary(grouping: sorted) { task -> Period in
             let day = task.dueDay ?? ""
             if day < todayKey { return .overdue }
