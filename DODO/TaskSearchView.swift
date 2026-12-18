@@ -10,13 +10,9 @@ struct TaskSearchView: View {
     @State private var query = ""
 
     var body: some View {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = filter.tasks.compactMap { record -> TaskSearchResult? in
-            guard record.deletedAt == nil || searchSource == .deleted else { return nil }
-            return TaskSearchResult(record, query: term)
-        }
+        let matches = filter.search(query, from: searchSource)
         return List {
-            if searchSource == .all {
+            if searchSource == .all || searchSource == .deleted {
                 searchRows(matches)
             } else {
                 let localIDs = Set(filter.items(searchSource).map(\.persistentModelID))

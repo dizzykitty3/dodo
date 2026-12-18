@@ -79,3 +79,45 @@ import Testing
         }
     }
 }
+
+@MainActor
+@Test func recentlyDeletedSearchIsIsolatedAndUsesDeletionTime() {
+    let now = Date.now
+    let first = TaskRecord(title: "Report A")
+    let second = TaskRecord(title: "Report B")
+    let active = TaskRecord(title: "Report C")
+    first.deletedAt = now.addingTimeInterval(-60)
+    second.deletedAt = now
+    let filter = TaskFilter(tasks: [active, first, second], todayRules: TodayRules(), now: now)
+    #expect(filter.items(.deleted) == [second, first])
+    #expect(filter.search(" report ", from: .deleted).map(\.record) == [second, first])
+    #expect(filter.search("report", from: .all).map(\.record) == [active])
+    second.deletedAt = nil
+    #expect(filter.search("", from: .deleted).map(\.record) == [first])
+}
+
+@MainActor
+@Test func scheduledAndTodayOverrideDefaultDueDate() {
+    #expect(TaskList.scheduled.presetToday == true)
+    #expect(TaskList.today.presetToday == true)
+    #expect(TaskList.noDate.presetToday == false)
+    #expect(TaskList.urgent.presetToday == nil)
+}
+
+@MainActor
+@Test func earliestOverdueTasksLeadTodayAcrossPreviewsAndList() throws {
+    let now = try TaskRecord.dayFormat.parseStrategy.parse("2026-12-15")
+    let tasks = ["14", "15", "13", "12", "12"].enumerated().map { index, day in
+        let task = TaskRecord(title: String(index))
+        task.dueDay = "2026-12-" + day
+        return task
+    }
+    let filter = TaskFilter(tasks: tasks, todayRules: TodayRules(), now: now)
+    let expected = ["3", "4", "2", "0", "1"]
+    #expect(filter.items(.today).map(\.title) == expected)
+    let summary = HomeSummary(filter: filter, todayLimit: 2, urgentLimit: 0)
+    #expect(summary[.today].preview.map(\.title) == ["3", "4"])
+    #expect(summary[.today].count == 5)
+    let widget = filter.widgetData
+    #expect(widget.rules.sections(widget.tasks, at: now, dueDay: \.dueDay).ordered.map(\.title) == expected)
+}

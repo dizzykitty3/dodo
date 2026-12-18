@@ -50,7 +50,7 @@ struct TaskListView: View {
                 rows(records)
             }
         }
-        .environment(\.hidesOlderCompletedSubtasks, list == .today && hideOlderCompletedSubtasks)
+        .environment(\.hidesOlderCompletedSubtasks, hideOlderCompletedSubtasks)
         .environment(\.showsTaskListBadge, list.list == nil)
         .overlay {
             if records.isEmpty, let state = list.emptyState {

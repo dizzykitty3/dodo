@@ -22,6 +22,14 @@ enum TaskList: Hashable, Identifiable {
         if case .custom(let list) = self { return list }
         return nil
     }
+    var presetToday: Bool? {
+        switch self {
+        case .today, .scheduled: true
+        case .noDate: false
+        default: nil
+        }
+    }
+
     var hasPreview: Bool { self == .today || self == .urgent }
     var isCompact: Bool { self == .all || self == .incomplete || self == .completed || self == .deleted }
 

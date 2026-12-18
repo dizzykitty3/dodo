@@ -43,6 +43,9 @@ struct SettingsView: View {
             Section("New Tasks") {
                 Toggle("Default Due Date to Today", isOn: $newTasksDueToday)
             }
+            Section("Subtasks") {
+                Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
+            }
             Section("Data Management") {
                 Picker("Clear Completed Tasks", selection: $cleanupInterval) {
                     Text("Never").tag(CleanupInterval.never)
@@ -109,9 +112,6 @@ struct SettingsView: View {
                     Stepper("Older Than \(overdueDays) Days", value: $overdueDays, in: 1...3650)
                 }
                 Toggle("Show Today Before Overdue", isOn: $todayBeforeOverdue)
-            }
-            Section("Subtasks") {
-                Toggle("Keep Only the Latest Completed Subtask", isOn: $hideOlderCompletedSubtasks)
             }
         }
         .navigationTitle("Today")

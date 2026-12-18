@@ -127,7 +127,7 @@ struct ContentView: View {
             Tab("New Task", systemImage: "square.and.pencil", value: MainPage.compose, role: composeTabRole) {
                 NavigationStack {
                     if let draft = composeDraft {
-                        TaskEditor(presetToday: draft.presetToday,
+                        TaskEditor(presetToday: draft.source?.presetToday,
                                    presetUrgent: draft.source == .urgent,
                                    presetList: draft.list, presetTagID: draft.tagID,
                                    onCreate: { showToast("Task saved") },
@@ -236,14 +236,6 @@ struct ContentView: View {
         let list: TaskListRecord?
         let tagID: UUID?
         let returnPage: MainPage
-
-        var presetToday: Bool? {
-            switch source {
-            case .today: true
-            case .noDate: false
-            default: nil
-            }
-        }
     }
 
     private var tabSelection: Binding<MainPage> {

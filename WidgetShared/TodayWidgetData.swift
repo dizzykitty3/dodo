@@ -47,6 +47,33 @@ nonisolated struct TodayRules: Equatable {
         }
     }
 
+    struct OverdueItems<Item> {
+        private var entries: [(day: String, item: Item)] = []
+        private let limit: Int
+
+        init(limit: Int = .max) {
+            self.limit = limit
+        }
+
+        mutating func add(_ item: Item, day: String) {
+            guard limit > 0 else { return }
+            // Limited home previews need only the earliest few items, even for large lists.
+            if limit == .max {
+                entries.append((day, item))
+            } else {
+                if entries.count == limit, let last = entries.last, day >= last.day { return }
+                let index = entries.firstIndex { $0.day > day } ?? entries.endIndex
+                entries.insert((day, item), at: index)
+                if entries.count > limit { entries.removeLast() }
+            }
+        }
+
+        var ordered: [Item] {
+            let sorted = limit == .max ? entries.sorted { $0.day < $1.day } : entries
+            return sorted.map(\.item)
+        }
+    }
+
     struct Window {
         enum Group { case today, overdue }
         let today: String
@@ -70,13 +97,15 @@ nonisolated struct TodayRules: Equatable {
     func sections<Item>(_ items: [Item], at date: Date, dueDay: KeyPath<Item, String?>) -> Sections<Item> {
         let window = window(at: date)
         var result = Sections<Item>(todayFirst: todayFirst)
+        var overdue = OverdueItems<Item>()
         for item in items {
             guard let day = item[keyPath: dueDay], let group = window.group(for: day) else { continue }
             switch group {
             case .today: result.today.append(item)
-            case .overdue: result.overdue.append(item)
+            case .overdue: overdue.add(item, day: day)
             }
         }
+        result.overdue = overdue.ordered
         return result
     }
 }

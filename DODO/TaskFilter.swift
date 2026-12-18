@@ -24,10 +24,20 @@ struct TaskFilter {
         return todayRules.sections(active, at: now, dueDay: \.dueDay)
     }
 
+    func search(_ query: String, from source: TaskList) -> [TaskSearchResult] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidates = source == .deleted ? items(.deleted) : items(.all)
+        return candidates.compactMap { TaskSearchResult($0, query: term) }
+    }
+
     func items(_ list: TaskList, includePending: Bool = false) -> [TaskRecord] {
         if list == .today { return todaySections(includePending: includePending).ordered }
+        if list == .deleted {
+            return tasks.filter { $0.deletedAt != nil }.sorted {
+                ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast)
+            }
+        }
         return tasks.filter { task in
-            if list == .deleted { return task.deletedAt != nil }
             guard task.deletedAt == nil else { return false }
             if list == .all { return true }
             if list == .completed { return task.completedAt != nil }

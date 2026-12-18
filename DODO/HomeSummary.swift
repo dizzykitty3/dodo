@@ -15,7 +15,7 @@ struct HomeSummary {
         let todayCapacity = todayLimit == -1 ? Int.max : max(0, todayLimit)
         let urgentCapacity = urgentLimit == -1 ? Int.max : max(0, urgentLimit)
         var dueToday: [TaskRecord] = []
-        var overdue: [TaskRecord] = []
+        var overdue = TodayRules.OverdueItems<TaskRecord>(limit: todayCapacity)
 
         for task in filter.tasks {
             if task.deletedAt != nil {
@@ -43,13 +43,13 @@ struct HomeSummary {
             case .today:
                 if dueToday.count < todayCapacity { dueToday.append(task) }
             case .overdue:
-                if overdue.count < todayCapacity { overdue.append(task) }
+                overdue.add(task, day: day)
             }
         }
         let all = filter.tasks.count - counts[.deleted, default: 0]
         counts[.all] = all
         counts[.incomplete] = all - counts[.completed, default: 0]
-        let ordered = filter.todayRules.todayFirst ? dueToday + overdue : overdue + dueToday
+        let ordered = filter.todayRules.todayFirst ? dueToday + overdue.ordered : overdue.ordered + dueToday
         today = Array(ordered.prefix(todayCapacity))
     }
 
