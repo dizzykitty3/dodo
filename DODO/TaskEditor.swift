@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 struct RepeatSelection {
-    static let options: [RepeatRule] = [.never, .daily, .weekly, .monthly, .yearly, .custom]
+    static let options: [RepeatRule] = [.never, .daily, .weekdays, .weekends, .weekly, .monthly, .yearly, .custom]
 
     let rule: RepeatRule
     var unit: RepeatIntervalUnit?
@@ -11,18 +11,11 @@ struct RepeatSelection {
 
     init(task: TaskRecord?) {
         let stored = RepeatRule(rawValue: task?.repeatRule ?? "") ?? .never
-        switch stored {
-        case .weekdays:
-            rule = .custom
-            weekdays = Set(2...6)
-        case .weekends:
-            rule = .custom
-            weekdays = [1, 7]
-        case .biweekly:
+        if stored == .biweekly {
             rule = .custom
             unit = .weeks
             interval = 2
-        default:
+        } else {
             rule = stored
             unit = task?.repeatIntervalUnit.flatMap(RepeatIntervalUnit.init(rawValue:))
             interval = task?.repeatInterval

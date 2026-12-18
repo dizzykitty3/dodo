@@ -216,24 +216,31 @@ func customIntervalsKeepTheirOriginalCadence(unit: String, interval: Int, start:
 }
 
 @MainActor
-@Test func legacyRepeatPresetsHaveEquivalentCustomSelections() throws {
-    #expect(RepeatSelection.options == [.never, .daily, .weekly, .monthly, .yearly, .custom])
-    for preset in [RepeatRule.weekdays, .weekends, .biweekly] {
-        let original = TaskRecord(title: "Original")
-        original.repeatRule = preset.rawValue
-        let selection = RepeatSelection(task: original)
-        #expect(selection.rule == .custom)
-        #expect(original.repeatRule == preset.rawValue)
-        let custom = TaskRecord(title: "Equivalent")
-        custom.repeatRule = selection.rule.rawValue
-        custom.repeatIntervalUnit = selection.unit?.rawValue
-        custom.repeatInterval = selection.interval
-        custom.repeatWeekdays = selection.weekdays.sorted()
-        for date in ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"] {
-            original.dueDay = date
-            custom.dueDay = date
-            let expected = try #require(CompletedTaskCleanup.rolloverDeadline(for: original))
-            #expect(CompletedTaskCleanup.rolloverDeadline(for: custom) == expected)
-        }
+@Test func weekdayAndWeekendPresetsReopenAsSelected() {
+    #expect(RepeatSelection.options == [.never, .daily, .weekdays, .weekends, .weekly, .monthly, .yearly, .custom])
+    for preset in [RepeatRule.weekdays, .weekends] {
+        let task = TaskRecord(title: "Preset")
+        task.repeatRule = preset.rawValue
+        #expect(RepeatSelection(task: task).rule == preset)
+    }
+}
+
+@MainActor
+@Test func legacyBiweeklyPresetHasEquivalentCustomSelection() throws {
+    let original = TaskRecord(title: "Original")
+    original.repeatRule = RepeatRule.biweekly.rawValue
+    let selection = RepeatSelection(task: original)
+    #expect(selection.rule == .custom)
+    #expect(original.repeatRule == RepeatRule.biweekly.rawValue)
+    let custom = TaskRecord(title: "Equivalent")
+    custom.repeatRule = selection.rule.rawValue
+    custom.repeatIntervalUnit = selection.unit?.rawValue
+    custom.repeatInterval = selection.interval
+    custom.repeatWeekdays = selection.weekdays.sorted()
+    for date in ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"] {
+        original.dueDay = date
+        custom.dueDay = date
+        let expected = try #require(CompletedTaskCleanup.rolloverDeadline(for: original))
+        #expect(CompletedTaskCleanup.rolloverDeadline(for: custom) == expected)
     }
 }
